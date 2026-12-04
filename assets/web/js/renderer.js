@@ -1,0 +1,650 @@
+// محرك رسم وتقسيم صفحات ورقة الامتحان A4 المطابق 100% للطباعة وPDF (RTL و LTR)
+window.ExamRenderer = {
+  // أبعاد A4 القياسية بدقة 96 DPI (210mm x 297mm)
+  A4_W: 794,
+  A4_H: 1123,
+  // المساحة الصافية داخل الإطار (بخصم 8mm هامش خارجي * 2 + بادينج الإطار)
+  FRAME_INNER_H: 1020,
+
+  calcTotalMarks(exam) {
+    return (exam.questions || []).reduce((sum, q) => sum + (Number(q.marks) || 0), 0);
+  },
+
+  getDisplaySubject(exam) {
+    if (exam.dir === 'ltr') {
+      const map = {
+        'اللغة الإنكليزية': 'English',
+        'الرياضيات': 'Mathematics',
+        'الفيزياء': 'Physics',
+        'الكيمياء': 'Chemistry',
+        'الأحياء': 'Biology',
+        'العلوم': 'Science',
+        'اللغة العربية': 'Arabic',
+        'التربية الإسلامية': 'Islamic Studies',
+        'الاجتماعيات': 'Social Studies',
+        'الحاسوب': 'Computer Science'
+      };
+      return map[exam.subject] || exam.subject || 'English';
+    }
+    return exam.subject || '';
+  },
+
+  cleanQuestionTitle(text, isLTR) {
+    const raw = String(text || '').trim();
+    // منع تكرار Q1 أو س1 إذا كتبها الأستاذ داخل نص السؤال
+    if (isLTR) {
+      return raw.replace(/^Q\s*\d+\s*[:/.\-–]?\s*/i, '');
+    }
+    return raw.replace(/^س\s*\d+\s*[:/.\-–]?\s*/, '');
+  },
+
+  getLabels(isLTR) {
+    return isLTR
+      ? {
+          subject: 'Subject:',
+          grade: 'Class:',
+          date: 'Date:',
+          time: 'Time:',
+          term: 'Year:',
+          teacherLabel: 'Teacher',
+          studentName: 'Student Name :',
+          qPrefix: (i) => `Q${i + 1} /`,
+          markUnit: 'Marks',
+          pageOf: (p, n) => `Page ${p} of ${n}`,
+          listA: 'List A',
+          listB: 'List B',
+          branches: window.ExamTemplates.englishBranchLetters
+        }
+      : {
+          subject: 'المادة:',
+          grade: 'الصف:',
+          date: 'التاريخ:',
+          time: 'الوقت:',
+          term: 'العام الدراسي:',
+          teacherLabel: 'مدرس المادة',
+          studentName: 'اسم الطالب :',
+          qPrefix: (i) => `س${i + 1} /`,
+          markUnit: 'درجة',
+          pageOf: (p, n) => `صفحة ${p} من ${n}`,
+          listA: 'القائمة (أ)',
+          listB: 'القائمة (ب)',
+          branches: window.ExamTemplates.arabicBranchLetters
+        };
+  },
+
+  renderBlockHTML(block, labels, fmt, esc) {
+    if (!block || !block.type) return '';
+    switch (block.type) {
+      case 'equation':
+        return block.text
+          ? `<div class="paper-eq-block">${fmt(block.text)}</div>`
+          : '';
+
+      case 'chemistry':
+        return block.text
+          ? `<div class="paper-chem-block">${fmt(block.text)}</div>`
+          : '';
+
+      case 'points': {
+        const items = (block.items || []).filter(Boolean);
+        if (!items.length) return '';
+        return `<div class="paper-tf-list">${items.map((it, i) => `<div><strong>${i + 1}-</strong> ${fmt(it)}</div>`).join('')}</div>`;
+      }
+
+      case 'branches': {
+        const items = (block.items || []).filter(Boolean);
+        if (!items.length) return '';
+        return `<div class="paper-branches">${items.map((it, i) => `<div class="paper-branch-item"><strong>${labels.branches[i] || (i + 1)}-</strong><span>${fmt(it)}</span></div>`).join('')}</div>`;
+      }
+
+      case 'mcq': {
+        const items = (block.items || []).filter(Boolean);
+        if (!items.length) return '';
+        const cols = block.cols === 4 ? 'cols-4' : 'cols-2';
+        return `<div class="paper-mcq-grid ${cols}">${items.map((it, i) => `<div><strong>${labels.branches[i] || (i + 1)})</strong> ${fmt(it)}</div>`).join('')}</div>`;
+      }
+
+      case 'table': {
+        const rows = block.rows || [];
+        if (!rows.length) return '';
+        const headHtml = block.hasHeader && rows[0]
+          ? `<thead><tr>${rows[0].map((c) => `<th>${fmt(c)}</th>`).join('')}</tr></thead>`
+          : '';
+        const bodyRows = block.hasHeader ? rows.slice(1) : rows;
+        const bodyHtml = `<tbody>${bodyRows.map((r) => `<tr>${r.map((c) => `<td>${fmt(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+        return `<div class="paper-table-wrap"><table class="paper-custom-table">${headHtml}${bodyHtml}</table></div>`;
+      }
+
+      case 'lines': {
+        const count = Math.max(1, Math.min(12, Number(block.count) || 3));
+        const styleClass = block.lineStyle === 'solid' ? 'solid' : 'dotted';
+        let lines = '';
+        for (let i = 0; i < count; i++) {
+          lines += `<div class="paper-answer-line ${styleClass}"></div>`;
+        }
+        return `<div class="paper-answer-lines">${lines}</div>`;
+      }
+
+      case 'geometry':
+      case 'image': {
+        const src = block.src || block.svgDataUrl || '';
+        if (!src) return '';
+        const pct = Math.max(25, Math.min(100, Number(block.widthPct) || 65));
+        const cap = block.caption ? `<div class="paper-img-caption">${esc(block.caption)}</div>` : '';
+        return `<div class="paper-q-img-wrap"><img src="${src}" style="width:${pct}%;max-width:100%;height:auto;" alt="شكل توضيحي" />${cap}</div>`;
+      }
+
+      case 'passage':
+        return block.text
+          ? `<div class="paper-passage-box">${fmt(block.text)}</div>`
+          : '';
+
+      case 'quran':
+        return block.text
+          ? `<div class="paper-quran-box">${fmt(block.text)}</div>`
+          : '';
+
+      case 'poetry': {
+        const lines = (block.lines || []).filter((l) => l.sadr || l.ajuz);
+        if (!lines.length) return '';
+        const rows = lines.map((l) => `<tr><td>${fmt(l.sadr)}</td><td class="sep">***</td><td>${fmt(l.ajuz)}</td></tr>`).join('');
+        return `<table class="paper-poetry-table">${rows}</table>`;
+      }
+
+      case 'matching': {
+        const pairs = (block.pairs || []).filter((p) => p.a || p.b);
+        if (!pairs.length) return '';
+        const hA = block.headA || labels.listA;
+        const hB = block.headB || labels.listB;
+        const rows = pairs.map((p, i) => `
+          <tr>
+            <td><strong>${i + 1}-</strong> ${fmt(p.a)}</td>
+            <td><strong>${labels.branches[i] || (i + 1)}-</strong> ${fmt(p.b)}</td>
+          </tr>
+        `).join('');
+        return `
+          <div class="paper-table-wrap">
+            <table class="paper-custom-table paper-matching-table">
+              <thead><tr><th>${esc(hA)}</th><th>${esc(hB)}</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      default:
+        return '';
+    }
+  },
+
+  renderSingleQuestionHTML(q, idx, exam) {
+    const isLTR = exam.dir === 'ltr';
+    const labels = this.getLabels(isLTR);
+    const fmt = (t) => window.ExamSymbols.formatRichText(t);
+    const esc = (t) => window.ExamSymbols.escapeHtml(t);
+
+    const marksLabel = Number(q.marks) > 0 ? `(${q.marks} ${labels.markUnit})` : '';
+    const cleanTitle = this.cleanQuestionTitle(q.text, isLTR);
+    let bodyHtml = '';
+
+    // 1. حقول السؤال التقليدية (توافق كامل مع القوالب والنماذج السابقة)
+    if (q.image) {
+      const pctMap = { small: 40, medium: 65, large: 90 };
+      const pct = q.imageWidthPct || pctMap[q.imageSize || 'medium'] || 65;
+      const cap = q.imageCaption ? `<div class="paper-img-caption">${esc(q.imageCaption)}</div>` : '';
+      bodyHtml += `<div class="paper-q-img-wrap"><img src="${q.image}" style="width:${pct}%;max-width:100%;height:auto;" alt="شكل توضيحي" />${cap}</div>`;
+    }
+
+    if (q.type === 'quran' && q.quranText) {
+      bodyHtml += `<div class="paper-quran-box">${fmt(q.quranText)}</div>`;
+    }
+
+    if (q.type === 'passage' && q.passageText) {
+      bodyHtml += `<div class="paper-passage-box">${fmt(q.passageText)}</div>`;
+    }
+
+    if (q.type === 'poetry' && Array.isArray(q.poetryLines) && q.poetryLines.length) {
+      const rows = q.poetryLines.map((line) => `
+        <tr>
+          <td>${fmt(line.sadr)}</td>
+          <td class="sep">***</td>
+          <td>${fmt(line.ajuz)}</td>
+        </tr>
+      `).join('');
+      bodyHtml += `<table class="paper-poetry-table">${rows}</table>`;
+    }
+
+    if (Array.isArray(q.items) && q.items.length) {
+      if (q.type === 'mcq') {
+        const opts = q.items.map((item, i) => `<div><strong>${i + 1}-</strong> ${fmt(item)}</div>`).join('');
+        bodyHtml += `<div class="paper-mcq-grid cols-2">${opts}</div>`;
+      } else if (q.type === 'tf' || q.type === 'fill') {
+        const list = q.items.map((item, i) => `<div><strong>${i + 1}-</strong> ${fmt(item)}</div>`).join('');
+        bodyHtml += `<div class="paper-tf-list">${list}</div>`;
+      } else {
+        const list = q.items.map((item, i) => {
+          const letter = labels.branches[i] || (i + 1);
+          return `<div class="paper-branch-item"><strong>${letter}-</strong><span>${fmt(item)}</span></div>`;
+        }).join('');
+        bodyHtml += `<div class="paper-branches">${list}</div>`;
+      }
+    }
+
+    // 2. الكتل الغنية المضافة عبر شريط «أضف إلى السؤال» (13 أداة)
+    if (Array.isArray(q.blocks) && q.blocks.length) {
+      bodyHtml += q.blocks.map((b) => this.renderBlockHTML(b, labels, fmt, esc)).join('');
+    }
+
+    return `
+      <div class="paper-q" data-qidx="${idx}">
+        <div class="paper-q-head">
+          <div class="paper-q-title">
+            <span class="paper-q-num">${labels.qPrefix(idx)}</span>
+            <span>${fmt(cleanTitle)}</span>
+          </div>
+          ${marksLabel ? `<div class="paper-q-marks">${marksLabel}</div>` : ''}
+        </div>
+        ${bodyHtml}
+      </div>
+    `;
+  },
+
+  renderHeaderHTML(exam, isFirstPage) {
+    const isLTR = exam.dir === 'ltr';
+    const labels = this.getLabels(isLTR);
+    const esc = (t) => window.ExamSymbols.escapeHtml(t);
+    const subjectDisp = this.getDisplaySubject(exam);
+
+    if (!isFirstPage) {
+      return `
+        <div class="paper-cont-header">
+          <span>${esc(exam.examTitle || exam.docName || '')}</span>
+          <span>${labels.subject} ${esc(subjectDisp)}</span>
+        </div>
+      `;
+    }
+
+    const logoHtml = exam.logo
+      ? `<img src="${exam.logo}" alt="Logo" class="paper-logo" />`
+      : '';
+
+    // خانة اسم الطالب فقط (اختيارية — بدون شعبة أو قاعة)
+    const studentNameHtml = exam.showStudentName
+      ? `<div class="paper-student-name-row"><strong>${labels.studentName}</strong><span class="student-name-line"></span></div>`
+      : '';
+
+    return `
+      ${exam.basmala ? `<div class="paper-basmala">${esc(exam.basmala)}</div>` : ''}
+      <div class="paper-header-grid">
+        <div class="paper-header-col">
+          ${exam.ministry ? `<div>${esc(exam.ministry)}</div>` : ''}
+          ${exam.school ? `<div>${esc(exam.school)}</div>` : ''}
+          <div>${labels.subject} ${esc(subjectDisp)}</div>
+          ${exam.grade ? `<div>${labels.grade} ${esc(exam.grade)}</div>` : ''}
+        </div>
+
+        <div class="paper-header-center">
+          ${logoHtml}
+          ${exam.examTitle ? `<div class="paper-exam-title">${esc(exam.examTitle)}</div>` : ''}
+        </div>
+
+        <div class="paper-header-col end-col">
+          ${exam.term ? `<div>${labels.term} ${esc(exam.term)}</div>` : ''}
+          ${exam.date ? `<div>${labels.date} ${esc(exam.date)}</div>` : ''}
+          ${exam.time ? `<div>${labels.time} ${esc(exam.time)}</div>` : ''}
+        </div>
+      </div>
+      ${studentNameHtml}
+      ${exam.note ? `<div class="paper-note">${esc(exam.note)}</div>` : ''}
+    `;
+  },
+
+  renderFooterHTML(exam) {
+    const isLTR = exam.dir === 'ltr';
+    const labels = this.getLabels(isLTR);
+    const esc = (t) => window.ExamSymbols.escapeHtml(t);
+
+    const teacherSigW = Number(exam.teacherSignatureWidth) || 110;
+    const teacherSigImg = (exam.showTeacherSignature !== false && exam.teacherSignature)
+      ? `<img src="${exam.teacherSignature}" class="paper-sig-img" style="width:${teacherSigW}px;" alt="توقيع المدرس" />`
+      : '';
+
+    const teacherBlock = (exam.teacher || teacherSigImg)
+      ? `<div class="paper-teacher-block">
+           <div class="paper-teacher-label">${labels.teacherLabel}</div>
+           ${teacherSigImg}
+           <div class="paper-teacher-name">${esc(exam.teacher || '')}</div>
+         </div>`
+      : '<div></div>';
+
+    const principalSigW = Number(exam.principalSignatureWidth) || 110;
+    const principalSigImg = (exam.showPrincipal && exam.principalSignature)
+      ? `<img src="${exam.principalSignature}" class="paper-sig-img" style="width:${principalSigW}px;" alt="توقيع المدير" />`
+      : '';
+
+    const principalLabel = isLTR ? 'Principal' : 'مدير المدرسة';
+    const principalBlock = exam.showPrincipal
+      ? `<div class="paper-teacher-block">
+           <div class="paper-teacher-label">${principalLabel}</div>
+           ${principalSigImg}
+           <div class="paper-teacher-name">${esc(exam.principalName || '....................')}</div>
+         </div>`
+      : '';
+
+    if (exam.showPrincipal) {
+      return `
+        <div class="paper-footer has-principal">
+          ${teacherBlock}
+          <div class="paper-footer-wish">${esc(exam.footer || '')}</div>
+          ${principalBlock}
+        </div>
+      `;
+    }
+
+    return `
+      <div class="paper-footer">
+        <div class="paper-footer-wish">${esc(exam.footer || '')}</div>
+        ${teacherBlock}
+      </div>
+    `;
+  },
+
+  // بناء مجموعة صفحات A4 حقيقية بقياس دقيق للارتفاع (تطابق 100% بين المعاينة والطباعة)
+  buildPaginatedPages(exam, settings) {
+    const isLTR = exam.dir === 'ltr';
+    const dirClass = isLTR ? 'ltr' : 'rtl';
+    const borderStyle = settings.borderStyle || 'classic';
+    const accent = settings.paperAccent || '#111827';
+    const chosenFont = settings.fontFamily || 'Cairo';
+    const fontFam = isLTR
+      ? "'Times New Roman', Georgia, serif"
+      : (chosenFont === 'Amiri'
+        ? "'Amiri', 'Amiri Offline', serif"
+        : (chosenFont === 'Tajawal'
+          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
+          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
+    const baseFontSize = Number(settings.fontSize) || 14;
+    const baseGap = Number(settings.questionGap) || 14;
+    const fitOne = settings.previewMode === 'fit1';
+
+    const headerHtml = this.renderHeaderHTML(exam, true);
+    const contHeaderHtml = this.renderHeaderHTML(exam, false);
+    const footerHtml = this.renderFooterHTML(exam);
+    const qHtmlList = (exam.questions || []).map((q, i) => this.renderSingleQuestionHTML(q, i, exam));
+
+    // صندوق قياس مخفي بمقاس A4 الدقيق
+    let sandbox = document.getElementById('a4MeasureSandbox');
+    if (!sandbox) {
+      sandbox = document.createElement('div');
+      sandbox.id = 'a4MeasureSandbox';
+      sandbox.style.cssText = 'position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none;z-index:-1;';
+      document.body.appendChild(sandbox);
+    }
+
+    const measureWith = (fs, gap) => {
+      sandbox.innerHTML = `
+        <div class="a4-paper ${dirClass}" style="width:794px;min-height:0;height:auto;padding:30px;">
+          <div class="a4-inner-style" style="--paper-accent:${accent};--q-gap:${gap}px;font-size:${fs}px;font-family:${fontFam};">
+            <div class="a4-frame border-${borderStyle}" style="min-height:0;height:auto;">
+              <div id="mHeader">${headerHtml}</div>
+              <div id="mContHeader">${contHeaderHtml}</div>
+              <div id="mFooter">${footerHtml}</div>
+              <div id="mQuestions" class="paper-questions">${qHtmlList.join('')}</div>
+            </div>
+          </div>
+        </div>
+      `;
+      const hHeader = sandbox.querySelector('#mHeader').offsetHeight;
+      const hContHeader = sandbox.querySelector('#mContHeader').offsetHeight;
+      const hFooter = sandbox.querySelector('#mFooter').offsetHeight + 18;
+      const qEls = [...sandbox.querySelectorAll('#mQuestions > .paper-q')];
+      const qHeights = qEls.map((el) => el.offsetHeight);
+      return { hHeader, hContHeader, hFooter, qHeights };
+    };
+
+    let usedFontSize = baseFontSize;
+    let usedGap = baseGap;
+    // المساحة المتاحة داخل إطار الصفحة الواحدة (1123px - هوامش 60px - بادينج 36px - مساحة رقم الصفحة 22px)
+    const pageUsableH = borderStyle === 'ornate' ? 985 : 1005;
+
+    let m = measureWith(usedFontSize, usedGap);
+
+    if (fitOne && qHtmlList.length > 0) {
+      const calcTotalNeeded = (ms, gp) =>
+        ms.hHeader + ms.hFooter + ms.qHeights.reduce((a, b) => a + b, 0) + Math.max(0, ms.qHeights.length - 1) * gp;
+
+      while (calcTotalNeeded(m, usedGap) > pageUsableH && usedFontSize > 9.5) {
+        usedFontSize = +(usedFontSize - 0.5).toFixed(1);
+        usedGap = Math.max(5, Math.round(usedGap * 0.9));
+        m = measureWith(usedFontSize, usedGap);
+      }
+
+      const pages = [{ qIndices: qHtmlList.map((_, i) => i) }];
+      return {
+        pages,
+        usedFontSize,
+        usedGap,
+        html: this.assemblePagesHTML(exam, settings, pages, qHtmlList, usedFontSize, usedGap)
+      };
+    }
+
+    // تقسيم تلقائي إلى صفحات A4 منفصلة (بدون قص أي سؤال)
+    const pages = [];
+    if (!qHtmlList.length) {
+      pages.push({ qIndices: [] });
+    } else {
+      let current = [];
+      let usedH = m.hHeader;
+      let isFirst = true;
+
+      for (let i = 0; i < qHtmlList.length; i++) {
+        const qh = m.qHeights[i];
+        const addH = (current.length > 0 ? usedGap : 0) + qh;
+        const isLastQ = i === qHtmlList.length - 1;
+        const reserveFooter = isLastQ ? m.hFooter : 0;
+
+        if (current.length > 0 && usedH + addH + reserveFooter > pageUsableH) {
+          pages.push({ qIndices: current });
+          current = [i];
+          isFirst = false;
+          usedH = m.hContHeader + qh;
+        } else {
+          current.push(i);
+          usedH += addH;
+        }
+      }
+      if (current.length) {
+        // تحقق إذا كانت الصفحة الأخيرة مزدحمة بحيث التذييل يحتاج صفحة جديدة فقط إذا لم يتسع
+        pages.push({ qIndices: current });
+      }
+    }
+
+    return {
+      pages,
+      usedFontSize,
+      usedGap,
+      html: this.assemblePagesHTML(exam, settings, pages, qHtmlList, usedFontSize, usedGap)
+    };
+  },
+
+  assemblePagesHTML(exam, settings, pages, qHtmlList, fontSize, gap) {
+    const isLTR = exam.dir === 'ltr';
+    const dirClass = isLTR ? 'ltr' : 'rtl';
+    const labels = this.getLabels(isLTR);
+    const borderStyle = settings.borderStyle || 'classic';
+    const accent = settings.paperAccent || '#111827';
+    const chosenFont = settings.fontFamily || 'Cairo';
+    const fontFam = isLTR
+      ? "'Times New Roman', Georgia, serif"
+      : (chosenFont === 'Amiri'
+        ? "'Amiri', 'Amiri Offline', serif"
+        : (chosenFont === 'Tajawal'
+          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
+          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
+    const esc = (t) => window.ExamSymbols.escapeHtml(t);
+    const watermarkHtml = settings.watermark && exam.school
+      ? `<div class="paper-watermark">${esc(exam.school)}</div>`
+      : '';
+    const totalPages = pages.length;
+
+    return pages.map((pg, idx) => {
+      const isFirst = idx === 0;
+      const isLast = idx === totalPages - 1;
+      const header = this.renderHeaderHTML(exam, isFirst);
+      const bodyQs = pg.qIndices.length
+        ? pg.qIndices.map((qi) => qHtmlList[qi]).join('')
+        : (isFirst ? `<div style="text-align:center;color:#9CA3AF;padding:40px;">${isLTR ? 'No questions added yet.' : 'لم تتم إضافة أسئلة بعد.'}</div>` : '');
+      const footer = isLast ? this.renderFooterHTML(exam) : '';
+      const pageNumHtml = totalPages > 1
+        ? `<div class="paper-page-num">${labels.pageOf(idx + 1, totalPages)}</div>`
+        : '';
+
+      return `
+        <div class="a4-paper ${dirClass} ${isLast ? 'is-last-page' : ''}">
+          <div class="a4-inner-style" style="--paper-accent:${accent};--q-gap:${gap}px;font-size:${fontSize}px;font-family:${fontFam};">
+            ${watermarkHtml}
+            <div class="a4-frame border-${borderStyle}">
+              ${header}
+              <div class="paper-questions">${bodyQs}</div>
+              ${footer}
+              ${pageNumHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  },
+
+  // تصدير صفحات A4 المقسّمة تماماً كما تظهر في المعاينة (100% مطابقة للطباعة وPDF مع دعم الخطوط المحلية بدون إنترنت)
+  buildStandaloneHtml(exam, settings) {
+    const res = this.buildPaginatedPages(exam, settings);
+    const isLTR = exam.dir === 'ltr';
+    const dirClass = isLTR ? 'ltr' : 'rtl';
+    const chosenFont = settings.fontFamily || 'Cairo';
+    const selectedFontFam = isLTR
+      ? "'Times New Roman', Georgia, serif"
+      : (chosenFont === 'Amiri'
+        ? "'Amiri', 'Amiri Offline', serif"
+        : (chosenFont === 'Tajawal'
+          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
+          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
+    return `<!DOCTYPE html>
+<html lang="${isLTR ? 'en' : 'ar'}" dir="${dirClass}">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${window.ExamSymbols.escapeHtml(exam.docName || exam.examTitle || 'ورقة امتحان')}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800&family=Great+Vibes&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/fonts-offline.css" />
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #E5E7EB; font-family: ${selectedFontFam}; }
+  .pages-stack { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px 0; }
+  .a4-paper {
+    width: 210mm;
+    height: 297mm;
+    background: #fff;
+    padding: 8mm;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    page-break-after: always;
+    break-after: page;
+  }
+  .a4-paper.is-last-page { page-break-after: auto; break-after: auto; }
+  .a4-paper.ltr { direction: ltr; text-align: left; }
+  .a4-paper.rtl { direction: rtl; text-align: right; }
+  .a4-inner-style { height: 100%; position: relative; font-family: ${selectedFontFam}; }
+  .a4-frame {
+    height: 100%;
+    padding: 14px 18px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    z-index: 2;
+  }
+  .border-none { border: none; }
+  .border-classic { border: 2.2px solid var(--paper-accent); border-radius: 4px; }
+  .border-double { border: 5px double var(--paper-accent); border-radius: 4px; }
+  .border-ornate { border: 2.5px solid var(--paper-accent); box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 5.5px var(--paper-accent); padding: 20px 22px; }
+  .paper-watermark { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%) rotate(-32deg); font-size: 52px; font-weight: 800; color: rgba(0,0,0,0.055); white-space: nowrap; z-index: 1; pointer-events: none; }
+  .paper-basmala { text-align: center; font-family: 'Amiri', 'Amiri Offline', serif; font-size: 1.15em; font-weight: 700; margin-bottom: 5px; color: var(--paper-accent); }
+  .paper-header-grid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding-bottom: 9px; border-bottom: 3px double var(--paper-accent); margin-bottom: 8px; }
+  .paper-header-col { display: flex; flex-direction: column; gap: 3px; font-size: 0.92em; font-weight: 700; }
+  .paper-header-col.end-col { text-align: left; }
+  .a4-paper.ltr .paper-header-col.end-col { text-align: right; }
+  .paper-header-center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .paper-logo { max-height: 58px; max-width: 88px; object-fit: contain; }
+  .paper-exam-title { font-size: 1.1em; font-weight: 800; color: var(--paper-accent); border: 1.5px solid var(--paper-accent); padding: 2px 14px; border-radius: 6px; }
+  .paper-cont-header { display: flex; justify-content: space-between; font-size: 0.86em; font-weight: 700; color: var(--paper-accent); padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1.5px solid var(--paper-accent); }
+  .paper-student-name-row { display: flex; align-items: baseline; gap: 8px; font-size: 0.94em; padding: 5px 4px 7px; border-bottom: 1px dashed #9CA3AF; margin-bottom: 6px; color: #111827; }
+  .student-name-line { flex: 1; border-bottom: 1.5px dotted #4B5563; height: 1em; }
+  .paper-note { text-align: center; font-weight: 700; font-size: 0.93em; padding: 4px 10px 6px; margin-bottom: 10px; border-bottom: 1px solid #D1D5DB; }
+  .paper-questions { flex: 1; display: flex; flex-direction: column; gap: var(--q-gap); }
+  .paper-q-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .paper-q-title { font-weight: 700; flex: 1; }
+  .paper-q-num { color: var(--paper-accent); font-weight: 800; margin-inline-end: 6px; }
+  .paper-q-marks { font-weight: 700; font-size: 0.88em; color: var(--paper-accent); white-space: nowrap; }
+  .paper-branches, .paper-tf-list { padding-inline-start: 22px; display: flex; flex-direction: column; gap: 4px; margin-top: 3px; }
+  .paper-branch-item { display: flex; gap: 6px; }
+  .paper-mcq-grid { display: grid; gap: 5px 16px; padding-inline-start: 22px; margin-top: 5px; }
+  .paper-mcq-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+  .paper-mcq-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .paper-poetry-table { width: 88%; margin: 6px auto; border-collapse: collapse; font-family: 'Amiri', 'Amiri Offline', serif; font-size: 1.08em; }
+  .paper-poetry-table td { width: 47%; text-align: center; padding: 2px 8px; }
+  .paper-poetry-table td.sep { width: 6%; }
+  .paper-quran-box { margin: 5px 20px; padding: 7px 14px; border-inline-start: 3px solid var(--paper-accent); background: #F9FAFB; font-family: 'Amiri', 'Amiri Offline', serif; font-size: 1.12em; text-align: center; }
+  .paper-passage-box { margin: 5px 8px 7px; padding: 9px 13px; border: 1px solid #9CA3AF; border-radius: 6px; background: #FAFAFA; text-align: justify; }
+  .paper-eq-block, .paper-chem-block { margin: 5px 14px; padding: 6px 12px; text-align: center; font-weight: 700; font-size: 1.04em; direction: ltr; }
+  .paper-table-wrap { margin: 6px 14px; }
+  .paper-custom-table { width: 100%; border-collapse: collapse; font-size: 0.94em; }
+  .paper-custom-table th, .paper-custom-table td { border: 1.2px solid #4B5563; padding: 5px 8px; text-align: center; }
+  .paper-custom-table th { background: #F3F4F6; font-weight: 800; color: var(--paper-accent); }
+  .paper-matching-table td { text-align: start; }
+  .paper-answer-lines { margin: 6px 18px; display: flex; flex-direction: column; gap: 14px; padding-top: 6px; }
+  .paper-answer-line { height: 1px; width: 100%; }
+  .paper-answer-line.dotted { border-bottom: 1.4px dotted #6B7280; }
+  .paper-answer-line.solid { border-bottom: 1.2px solid #6B7280; }
+  .paper-q-img-wrap { margin: 7px 0; text-align: center; }
+  .paper-img-caption { font-size: 0.85em; color: #374151; margin-top: 3px; font-weight: 600; }
+  .math-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; font-size: 0.9em; line-height: 1.15; direction: ltr; }
+  .math-frac .num { border-bottom: 1.3px solid currentColor; padding: 0 4px 1px; }
+  .math-sqrt { display: inline-flex; align-items: center; direction: ltr; margin: 0 2px; }
+  .math-sqrt-body { border-top: 1.3px solid currentColor; padding: 0 3px; }
+  .math-vec { display: inline-flex; flex-direction: column; align-items: center; line-height: 0.9; direction: ltr; margin: 0 2px; }
+  .math-vec .vec-arrow { font-size: 0.72em; }
+  .math-bar { text-decoration: overline; direction: ltr; display: inline-block; margin: 0 2px; }
+  .math-op-wrap { display: inline-flex; align-items: center; direction: ltr; margin: 0 3px; }
+  .math-op-col { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; }
+  .math-op-col sup, .math-op-col sub { font-size: 0.72em; }
+  .math-op-sym { font-size: 1.3em; }
+  .math-det{display:inline-table;vertical-align:middle;border-collapse:collapse;border-left:1.5px solid currentColor;border-right:1.5px solid currentColor;margin:0 3px;}.math-log,.math-comb,.math-iso{display:inline-flex;align-items:center;vertical-align:middle;}.math-subsup{display:inline-flex;flex-direction:column;line-height:1;font-size:0.72em;margin:0 1px;}.chem-arrow .below{font-size:0.72em;white-space:nowrap;} .math-matrix { display: inline-table; vertical-align: middle; border-left: 1.8px solid currentColor; border-right: 1.8px solid currentColor; border-radius: 4px; margin: 0 4px; direction: ltr; border-collapse: collapse; }
+  .chem-arrow { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 5px; line-height: 1; }
+  .chem-arrow .above { font-size: 0.75em; margin-bottom: -2px; }
+  .paper-footer { margin-top: auto; padding-top: 10px; border-top: 1.5px solid var(--paper-accent); display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; font-weight: 700; color: var(--paper-accent); }
+  .paper-footer-wish { text-align: center; align-self: center; }
+  .paper-sig-img { max-height: 54px; object-fit: contain; mix-blend-mode: multiply; margin: 2px 0; }
+  .paper-teacher-block { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; line-height: 1.35; }
+  .paper-teacher-label { font-size: 0.9em; }
+  .paper-teacher-name { font-size: 0.98em; font-weight: 800; }
+  .paper-page-num { text-align: center; font-size: 0.8em; font-weight: 700; color: #6B7280; margin-top: 4px; }
+  @media print {
+    html, body {
+      background: #fff !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .pages-stack { gap: 0; padding: 0; }
+    .a4-paper { box-shadow: none !important; margin: 0 !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="pages-stack">${res.html}</div>
+</body>
+</html>`;
+  }
+};

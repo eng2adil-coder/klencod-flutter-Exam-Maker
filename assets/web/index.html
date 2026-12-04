@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#3B49DF" />
+  <title>سجل الأسئلة الامتحانية - ExamMaker</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800&family=Great+Vibes&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/fonts-offline.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script>
+    /* توافق كامل مع إصدارات WebView القديمة (أندرويد 5 إلى 12) */
+    (function () {
+      if (typeof NodeList !== 'undefined' && NodeList.prototype && !NodeList.prototype.forEach) {
+        NodeList.prototype.forEach = Array.prototype.forEach;
+      }
+      if (typeof Element !== 'undefined' && Element.prototype) {
+        if (!Element.prototype.matches) {
+          Element.prototype.matches = Element.prototype.msMatchesSelector || Element.prototype.webkitMatchesSelector;
+        }
+        if (!Element.prototype.closest) {
+          Element.prototype.closest = function (s) {
+            var el = this;
+            do {
+              if (el && el.matches && el.matches(s)) return el;
+              el = el.parentElement || el.parentNode;
+            } while (el !== null && el.nodeType === 1);
+            return null;
+          };
+        }
+      }
+      if (typeof Object.assign !== 'function') {
+        Object.assign = function (target) {
+          var to = Object(target);
+          for (var i = 1; i < arguments.length; i++) {
+            var src = arguments[i];
+            if (src != null) {
+              for (var key in src) {
+                if (Object.prototype.hasOwnProperty.call(src, key)) to[key] = src[key];
+              }
+            }
+          }
+          return to;
+        };
+      }
+      if (!String.prototype.includes) {
+        String.prototype.includes = function (s, p) { return this.indexOf(s, p || 0) !== -1; };
+      }
+      if (!Array.prototype.includes) {
+        Array.prototype.includes = function (s) { return this.indexOf(s) !== -1; };
+      }
+    })();
+  </script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- الشريط العلوي -->
+    <header class="top-bar no-print">
+      <div class="top-bar-right">
+        <button id="btnBack" class="icon-btn hidden" aria-label="رجوع" title="رجوع">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <h1 id="topBarTitle" class="top-bar-title">سجل الأسئلة الامتحانية</h1>
+      </div>
+      <div id="topBarActions" class="top-bar-actions"></div>
+    </header>
+
+    <!-- شريط التنقل العلوي السريع -->
+    <nav class="top-quick-nav no-print" aria-label="التنقل السريع">
+      <button type="button" class="top-quick-btn active" data-nav="history">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>الرئيسية</span>
+      </button>
+      <button type="button" class="top-quick-btn" data-nav="editor">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        <span>إنشاء</span>
+      </button>
+      <button type="button" class="top-quick-btn" data-nav="preview">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>معاينة A4</span>
+      </button>
+      <button type="button" class="top-quick-btn" data-nav="settings">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>الإعدادات</span>
+      </button>
+    </nav>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="main-content">
+      <!-- شاشة 1: السجل -->
+      <section id="view-history" class="view active">
+        <!-- البطاقة الرئيسية النظيفة: إنشاء امتحان جديد -->
+        <div class="home-hero-card">
+          <div class="home-hero-badge">A4 • بدون إنترنت</div>
+          <h2 class="home-hero-title">ابدأ ورقة امتحان جديدة</h2>
+          <p class="home-hero-sub">صمّم أسئلة امتحانية منسّقة بالمعادلات والرسوم الهندسية وجاهزة للطباعة فوراً</p>
+          <button type="button" id="btnHomeNewExam" class="home-create-btn">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span>إنشاء امتحان جديد</span>
+          </button>
+        </div>
+
+        <!-- قائمة النماذج القديمة مدرجة مباشرة تحت إنشاء امتحان جديد -->
+        <div class="home-saved-section">
+          <div class="home-saved-head">
+            <div class="home-saved-title-wrap">
+              <h3 class="home-saved-title">النماذج السابقة</h3>
+              <span id="savedExamsBadge" class="saved-count-badge">0</span>
+            </div>
+            <div class="home-saved-tools">
+              <button type="button" id="btnToggleHistorySearch" class="home-tool-btn" title="بحث وتصفية">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              </button>
+              <button type="button" id="btnSort" class="home-tool-btn" title="تغيير الترتيب">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 8l4-4 4 4M7 4v16M21 16l-4 4-4-4M17 20V4"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="historyFilterTools" class="history-filter-tools hidden">
+            <div class="search-box" style="margin-bottom:8px;">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input type="text" id="searchInput" placeholder="ابحث باسم النموذج أو المادة أو الصف..." />
+            </div>
+            <div id="subjectFilters" class="filter-pills"></div>
+          </div>
+
+          <div id="examsList" class="exams-list"></div>
+        </div>
+
+        <button id="fabNewExam" class="hidden" aria-hidden="true"></button>
+      </section>
+
+      <!-- شاشة 2: إنشاء / تعديل الامتحان -->
+      <section id="view-editor" class="view">
+        <div class="sub-tabs no-print">
+          <button class="sub-tab active" data-editor-tab="header">معلومات الترويسة</button>
+          <button class="sub-tab" data-editor-tab="questions">الأسئلة (<span id="editorQuestionsCount">0</span>)</button>
+        </div>
+
+        <!-- تبويب الترويسة -->
+        <div id="editor-tab-header" class="editor-panel active">
+          <div class="card">
+            <label class="field-label">المادة الدراسية</label>
+            <div id="editorSubjectGrid" class="subject-grid"></div>
+
+            <div class="quick-template-bar">
+              <span>تريد البدء بسرعة؟</span>
+              <button type="button" id="btnLoadTemplate" class="btn-outline-sm">تعبئة نموذج جاهز لهذه المادة</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <label class="field-label">اتجاه ورقة الامتحان واللغة</label>
+            <div class="segmented-control">
+              <button type="button" class="seg-btn active" data-dir="rtl">عربي (من اليمين لليسار)</button>
+              <button type="button" class="seg-btn" data-dir="ltr">إنكليزي (من اليسار لليمين)</button>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group full">
+                <label class="field-label">اسم المادة الدراسية (تظهر في ترويسة الورقة)</label>
+                <input type="text" id="inpSubject" class="input" placeholder="مثال: الرياضيات، الفيزياء، التاريخ..." />
+              </div>
+
+              <div class="form-group full">
+                <label class="field-label">عنوان النموذج (للحفظ في السجل)</label>
+                <input type="text" id="inpDocName" class="input" placeholder="مثال: نموذج رياضيات الشهر الأول" />
+              </div>
+
+              <div class="form-group full">
+                <label class="field-label">الوزارة / المديرية</label>
+                <input type="text" id="inpMinistry" class="input" placeholder="جمهورية العراق - وزارة التربية" />
+              </div>
+
+              <div class="form-group">
+                <label class="field-label">اسم المدرسة / المؤسسة</label>
+                <input type="text" id="inpSchool" class="input" placeholder="إعدادية الأمل للبنين" />
+              </div>
+
+              <div class="form-group">
+                <label class="field-label">عنوان الامتحان على الورقة</label>
+                <input type="text" id="inpExamTitle" class="input" placeholder="أسئلة الامتحان الشهري الأول" />
+              </div>
+
+              <div class="form-group">
+                <label class="field-label">الصف / المرحلة</label>
+                <input type="text" id="inpGrade" class="input" placeholder="الرابع الإعدادي" />
+              </div>
+
+              <div class="form-group">
+                <label class="field-label">العام الدراسي / الدور</label>
+                <input type="text" id="inpTerm" class="input" placeholder="2026 - 2027 / الدور الأول" />
+              </div>
+
+              <div class="form-group">
+                <label class="field-label">التاريخ</label>
+                <input type="text" id="inpDate" class="input" placeholder="2026 / 11 / 29" />
+              </div>
+
+              <div class="form-group">
+                <label class="field-label">الوقت</label>
+                <input type="text" id="inpTime" class="input" placeholder="ساعة ونصف" />
+              </div>
+
+              <div class="form-group full">
+                <label class="field-label">اسم الأستاذ (يظهر أسفل عبارة مدرس المادة في التذييل)</label>
+                <input type="text" id="inpTeacher" class="input" placeholder="أ. محمد علي" />
+              </div>
+
+              <div class="form-group full">
+                <div class="setting-row student-name-toggle-row">
+                  <div>
+                    <div class="setting-title">خانة اسم الطالب أعلى الورقة</div>
+                    <div class="setting-desc">إضافة سطر لاسم الطالب فقط (اختياري، بدون شعبة أو قاعة)</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="chkShowStudentName" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-group full">
+                <label class="field-label">الملاحظات / تعليمات الإجابة</label>
+                <input type="text" id="inpNote" class="input" placeholder="ملاحظة: أجب عن جميع الأسئلة (لكل سؤال 20 درجة)" />
+              </div>
+
+              <div class="form-group full">
+                <label class="field-label">عبارة التذييل أسفل الورقة</label>
+                <input type="text" id="inpFooter" class="input" placeholder="مع تمنياتي لكم بالنجاح والتوفيق" />
+              </div>
+
+              <div class="form-group full">
+                <label class="field-label">البسملة أعلى الورقة (اختياري)</label>
+                <input type="text" id="inpBasmala" class="input" placeholder="بسم الله الرحمن الرحيم" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <label class="field-label">شعار المدرسة / المؤسسة (اختياري)</label>
+            <div class="logo-upload-row">
+              <div id="logoPreviewBox" class="logo-preview-box">
+                <span>لا يوجد شعار</span>
+              </div>
+              <div class="logo-upload-actions">
+                <label class="btn-secondary" for="inpLogoFile">رفع شعار من الجهاز</label>
+                <input type="file" id="inpLogoFile" accept="image/*" class="hidden" />
+                <button type="button" id="btnRemoveLogo" class="btn-danger-outline hidden">حذف الشعار</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- بطاقة توقيع مدرس المادة -->
+          <div class="card">
+            <div class="setting-row" style="margin-bottom:10px;">
+              <div>
+                <div class="setting-title">توقيع مدرس المادة</div>
+                <div class="setting-desc">إظهار التوقيع فوق اسم المدرس في أسفل ورقة الامتحان</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chkShowTeacherSig" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div id="teacherSigControls">
+              <div class="sig-preview-box" id="teacherSigPreview">
+                <span>لا يوجد توقيع حالياً</span>
+              </div>
+
+              <div class="segmented-control" style="margin:10px 0;">
+                <button type="button" class="seg-btn active" data-sig-mode="draw">رسم باللمس</button>
+                <button type="button" class="seg-btn" data-sig-mode="upload">رفع صورة</button>
+                <button type="button" class="seg-btn" data-sig-mode="generate">توليد خطي</button>
+              </div>
+
+              <!-- 1. الرسم باللمس مباشرة -->
+              <div id="sigPanelDraw" class="sig-subpanel">
+                <div class="sig-toolbar">
+                  <div class="ink-colors">
+                    <button type="button" class="ink-swatch active" data-ink="#111827" style="background:#111827;" title="أسود رسمي"></button>
+                    <button type="button" class="ink-swatch" data-ink="#1D4ED8" style="background:#1D4ED8;" title="أزرق رسمي"></button>
+                    <button type="button" class="ink-swatch" data-ink="#1E3A8A" style="background:#1E3A8A;" title="كحلي"></button>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" id="btnClearTeacherPad" class="btn-outline-sm">مسح</button>
+                    <button type="button" id="btnApplyTeacherPad" class="btn-primary-sm">اعتماد الرسم</button>
+                  </div>
+                </div>
+                <canvas id="teacherSigCanvas" class="signature-pad-canvas" width="540" height="170"></canvas>
+              </div>
+
+              <!-- 2. رفع صورة توقيع + تنظيف الخلفية تلقائياً -->
+              <div id="sigPanelUpload" class="sig-subpanel hidden">
+                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                  <button type="button" id="btnPickTeacherSigImg" class="btn-secondary-sm">اختيار صورة من الجهاز</button>
+                  <input type="file" id="inpTeacherSigFile" accept="image/*" class="hidden" />
+                  <label class="geo-check-chip">
+                    <input type="checkbox" id="chkAutoCleanSigBg" checked />
+                    تنظيف الخلفية البيضاء تلقائياً
+                  </label>
+                </div>
+              </div>
+
+              <!-- 3. توليد توقيع خطي أنيق من الاسم -->
+              <div id="sigPanelGenerate" class="sig-subpanel hidden">
+                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                  <select id="selSigStyle" class="input" style="flex:1; min-width:160px;">
+                    <option value="ruqaa">خط رقعة أنيق (Aref Ruqaa)</option>
+                    <option value="amiri">خط نسخ كلاسيكي مائل (Amiri)</option>
+                    <option value="script">خط توقيع إنكليزي (Great Vibes)</option>
+                  </select>
+                  <button type="button" id="btnGenTeacherSig" class="btn-primary-sm">توليد التوقيع</button>
+                </div>
+              </div>
+
+              <!-- التحكم بحجم التوقيع -->
+              <div class="setting-block" style="margin-top:12px;">
+                <div class="setting-header-row">
+                  <span class="setting-title">حجم التوقيع على الورقة</span>
+                  <span id="lblTeacherSigWidth" class="badge-val">110 px</span>
+                </div>
+                <input type="range" id="rngTeacherSigWidth" min="55" max="210" step="5" value="110" class="range-input" />
+              </div>
+
+              <div style="display:flex; gap:8px; margin-top:8px;">
+                <button type="button" id="btnSaveSigAsDefault" class="btn-outline-sm" style="flex:1;">حفظ كتوقيع افتراضي بالإعدادات</button>
+                <button type="button" id="btnRemoveTeacherSig" class="btn-danger-outline" style="padding:6px 10px;">حذف</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- بطاقة خانة مدير المدرسة الاختيارية بالأسفل -->
+          <div class="card">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">خانة «مدير المدرسة» بالأسفل</div>
+                <div class="setting-desc">إضافة اسم وتوقيع مدير المدرسة بالجهة المقابلة لمدرس المادة (للامتحانات الرسمية والنهائية)</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chkShowPrincipal" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div id="principalControls" class="hidden" style="margin-top:12px;">
+              <div class="form-group full">
+                <label class="field-label">اسم مدير المدرسة</label>
+                <input type="text" id="inpPrincipalName" class="input" placeholder="مثال: أ. د. كريم حسن" />
+              </div>
+
+              <div class="sig-preview-box" id="principalSigPreview" style="margin:8px 0;">
+                <span>توقيع مدير المدرسة (اختياري)</span>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <button type="button" id="btnPickPrincipalSig" class="btn-secondary-sm">رفع صورة توقيع المدير</button>
+                <input type="file" id="inpPrincipalSigFile" accept="image/*" class="hidden" />
+                <button type="button" id="btnGenPrincipalSig" class="btn-outline-sm">توليد توقيع خطي للمدير</button>
+                <button type="button" id="btnRemovePrincipalSig" class="btn-danger-outline hidden" style="padding:6px 10px;">حذف</button>
+              </div>
+
+              <div class="setting-block" style="margin-top:10px;">
+                <div class="setting-header-row">
+                  <span class="setting-title">حجم توقيع المدير</span>
+                  <span id="lblPrincipalSigWidth" class="badge-val">110 px</span>
+                </div>
+                <input type="range" id="rngPrincipalSigWidth" min="55" max="210" step="5" value="110" class="range-input" />
+              </div>
+            </div>
+          </div>
+
+          <div class="editor-bottom-actions">
+            <button type="button" id="btnGoToQuestions" class="btn-primary full-width">الانتقال إلى الأسئلة ←</button>
+          </div>
+        </div>
+
+        <!-- تبويب الأسئلة -->
+        <div id="editor-tab-questions" class="editor-panel">
+          <div class="marks-summary-bar">
+            <div>
+              <span class="muted">عدد الأسئلة:</span>
+              <strong id="summaryQCount">0</strong>
+            </div>
+            <div>
+              <span class="muted">مجموع الدرجات:</span>
+              <strong id="summaryTotalMarks" class="text-primary">0 درجة</strong>
+            </div>
+          </div>
+
+          <div class="questions-top-actions">
+            <button type="button" id="btnAddQuestion" class="btn-primary full-width">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+              <span>إضافة سؤال جديد</span>
+            </button>
+          </div>
+
+          <div id="questionsList" class="questions-list"></div>
+
+          <div class="editor-bottom-actions">
+            <button type="button" id="btnPreviewFromEditor" class="btn-success full-width">معاينة ورقة A4 والطباعة</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- شاشة 3: معاينة الورقة A4 -->
+      <section id="view-preview" class="view">
+        <div class="preview-toolbar no-print">
+          <div class="preview-top-controls">
+            <div class="preview-mode-group">
+              <span class="toolbar-label">وضع الصفحات:</span>
+              <button type="button" class="mini-pill" data-preview-mode="multi">صفحات متعددة A4</button>
+              <button type="button" class="mini-pill" data-preview-mode="fit1">ملاءمة لصفحة واحدة</button>
+            </div>
+            <span id="previewPageBadge" class="page-count-badge">1 صفحة</span>
+          </div>
+
+          <div class="preview-border-quick">
+            <span class="toolbar-label">الإطار:</span>
+            <button type="button" class="mini-pill" data-quick-border="none">بدون</button>
+            <button type="button" class="mini-pill" data-quick-border="classic">كلاسيكي</button>
+            <button type="button" class="mini-pill" data-quick-border="double">مزدوج</button>
+            <button type="button" class="mini-pill" data-quick-border="ornate">مزخرف</button>
+          </div>
+
+          <div class="preview-actions-row">
+            <div class="zoom-controls">
+              <button type="button" id="btnZoomOut" class="icon-btn-sm" title="تصغير">−</button>
+              <span id="zoomLabel">ملائمة</span>
+              <button type="button" id="btnZoomIn" class="icon-btn-sm" title="تكبير">+</button>
+            </div>
+            <button type="button" id="btnPrintPdf" class="btn-primary-sm">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span>طباعة / PDF</span>
+            </button>
+            <button type="button" id="btnExportHtml" class="btn-secondary-sm" title="حفظ كملف HTML مستقل">تصدير</button>
+            <button type="button" id="btnSharePaper" class="btn-secondary-sm" title="مشاركة الورقة">مشاركة</button>
+          </div>
+        </div>
+
+        <div id="paperViewport" class="paper-viewport">
+          <div id="paperScaleWrapper" class="paper-scale-wrapper">
+            <div id="pagesStack" class="pages-stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- شاشة 4: الإعدادات -->
+      <section id="view-settings" class="view">
+        <div class="card">
+          <h2 class="section-title">مظهر التطبيق</h2>
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">الوضع الليلي (Dark Mode)</div>
+              <div class="setting-desc">تغيير ألوان واجهة التطبيق مع إبقاء ورقة A4 بيضاء للطباعة</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setDarkMode" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">تخصيص ورقة الامتحان A4</h2>
+
+          <div class="setting-block">
+            <div class="setting-title" style="margin-bottom: 8px;">وضع تقسيم صفحات المعاينة والطباعة</div>
+            <div class="segmented-control" style="margin: 0;">
+              <button type="button" class="seg-btn" data-set-preview-mode="multi">صفحات متعددة (تلقائي)</button>
+              <button type="button" class="seg-btn" data-set-preview-mode="fit1">ملاءمة في صفحة واحدة</button>
+            </div>
+          </div>
+
+          <div class="setting-block">
+            <div class="setting-header-row">
+              <span class="setting-title">حجم الخط الأساسي</span>
+              <span id="lblFontSize" class="badge-val">14 px</span>
+            </div>
+            <input type="range" id="setFontSize" min="11" max="20" step="1" value="14" class="range-input" />
+          </div>
+
+          <div class="setting-block">
+            <div class="setting-header-row">
+              <span class="setting-title">المسافة بين الأسئلة</span>
+              <span id="lblQuestionGap" class="badge-val">14 px</span>
+            </div>
+            <input type="range" id="setQuestionGap" min="6" max="30" step="2" value="14" class="range-input" />
+          </div>
+
+          <div class="setting-block">
+            <div class="setting-title" style="margin-bottom: 10px;">نمط إطار الورقة</div>
+            <div id="borderStyleOptions" class="border-options-grid">
+              <button type="button" class="border-opt" data-border="none">
+                <div class="border-thumb thumb-none"></div>
+                <span>بدون إطار</span>
+              </button>
+              <button type="button" class="border-opt" data-border="classic">
+                <div class="border-thumb thumb-classic"></div>
+                <span>إطار كلاسيكي</span>
+              </button>
+              <button type="button" class="border-opt" data-border="double">
+                <div class="border-thumb thumb-double"></div>
+                <span>إطار مزدوج</span>
+              </button>
+              <button type="button" class="border-opt" data-border="ornate">
+                <div class="border-thumb thumb-ornate"></div>
+                <span>إطار مزخرف</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-block">
+            <div class="setting-title" style="margin-bottom: 10px;">نوع الخط للورقة العربية</div>
+            <select id="setFontFamily" class="input">
+              <option value="Cairo">خط كايرو (Cairo - حديث وواضح)</option>
+              <option value="Amiri">خط أميري (Amiri - كلاسيكي للكتب والآيات)</option>
+              <option value="Tajawal">خط تجوال (Tajawal - ناعم وأنيق)</option>
+            </select>
+          </div>
+
+          <div class="setting-block">
+            <div class="setting-title" style="margin-bottom: 10px;">لون الإطار والتفاصيل الأساسية</div>
+            <div id="paperColorPicker" class="color-picker-row"></div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">إظهار العلامة المائية</div>
+              <div class="setting-desc">طباعة اسم المدرسة بشكل شفاف مائل خلف الأسئلة</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setWatermark" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">البيانات الافتراضية للامتحانات الجديدة</h2>
+          <div class="form-grid">
+            <div class="form-group full">
+              <label class="field-label">الوزارة / المديرية</label>
+              <input type="text" id="setDefMinistry" class="input" />
+            </div>
+            <div class="form-group full">
+              <label class="field-label">اسم المدرسة الافتراضي</label>
+              <input type="text" id="setDefSchool" class="input" />
+            </div>
+            <div class="form-group">
+              <label class="field-label">اسم الأستاذ الافتراضي</label>
+              <input type="text" id="setDefTeacher" class="input" />
+            </div>
+            <div class="form-group">
+              <label class="field-label">المرحلة الافتراضية</label>
+              <input type="text" id="setDefGrade" class="input" />
+            </div>
+            <div class="form-group full">
+              <label class="field-label">اسم مدير المدرسة الافتراضي (اختياري)</label>
+              <input type="text" id="setDefPrincipal" class="input" placeholder="مثال: أ. د. كريم حسن" />
+            </div>
+          </div>
+
+          <div class="setting-row" style="margin-top:10px;">
+            <div>
+              <div class="setting-title">تفعيل خانة «مدير المدرسة» تلقائياً</div>
+              <div class="setting-desc">إضافة خانة مدير المدرسة أسفل أي امتحان جديد</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setDefShowPrincipal" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row" style="margin-top:6px;">
+            <div>
+              <div class="setting-title">إدراج توقيع المدرس المحفوظ تلقائياً</div>
+              <div class="setting-desc">إظهار التوقيع الافتراضي في الامتحانات الجديدة</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setDefShowSignature" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-block" style="margin-top:8px;">
+            <div class="field-label">التوقيع الافتراضي المحفوظ حالياً</div>
+            <div class="sig-preview-box" id="setDefSigPreview" style="min-height:62px;">
+              <span>لا يوجد توقيع محفوظ</span>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:6px;">
+              <button type="button" id="btnClearDefSig" class="btn-danger-outline hidden" style="padding:6px 10px;">حذف التوقيع الافتراضي</button>
+            </div>
+          </div>
+
+          <button type="button" id="btnSaveSettings" class="btn-primary full-width" style="margin-top: 12px;">حفظ الإعدادات</button>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">النسخ الاحتياطي والبيانات</h2>
+          <div class="backup-actions">
+            <button type="button" id="btnExportBackup" class="btn-secondary">تصدير نسخة احتياطية (JSON)</button>
+            <label class="btn-outline" for="inpImportBackup" style="text-align:center; cursor:pointer;">استيراد نسخة احتياطية</label>
+            <input type="file" id="inpImportBackup" accept=".json" class="hidden" />
+            <button type="button" id="btnResetSamples" class="btn-danger-outline">استعادة النماذج الافتراضية</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- شريط التنقل السفلي -->
+    <nav class="bottom-nav no-print">
+      <button class="nav-item active" data-nav="history">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>الرئيسية</span>
+      </button>
+      <button class="nav-item" data-nav="editor">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        <span>إنشاء</span>
+      </button>
+      <button class="nav-item" data-nav="preview">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>معاينة</span>
+      </button>
+      <button class="nav-item" data-nav="settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>الإعدادات</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- نافذة إضافة / تعديل سؤال -->
+  <div id="questionModal" class="modal hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modalTitle">إضافة سؤال جديد</h3>
+        <button type="button" id="btnCloseModal" class="icon-btn-dark" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="field-label">نوع السؤال الأساسي</label>
+            <select id="qType" class="input">
+              <option value="essay">سؤال عادي / مقالي</option>
+              <option value="branches">فروع (أ، ب، ج / A, B)</option>
+              <option value="mcq">اختر من متعدد (MCQ)</option>
+              <option value="tf">صح أم خطأ</option>
+              <option value="fill">أكمل الفراغات</option>
+              <option value="poetry">أبيات شعرية (صدر وعجز)</option>
+              <option value="quran">آية قرآنية / حديث شريف</option>
+              <option value="passage">قطعة خارجية (Unseen Passage)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="field-label">الدرجة</label>
+            <input type="number" id="qMarks" class="input" min="0" max="100" value="20" />
+          </div>
+        </div>
+
+        <!-- شريط الرموز العلمية الذكي -->
+        <div class="symbol-box">
+          <div class="symbol-tabs">
+            <button type="button" class="sym-tab active" data-sym-cat="math">رياضيات</button>
+            <button type="button" class="sym-tab" data-sym-cat="physics">فيزياء</button>
+            <button type="button" class="sym-tab" data-sym-cat="chemistry">كيمياء</button>
+            <button type="button" class="sym-tab" data-sym-cat="arabic">عربي وإسلامية</button>
+          </div>
+          <div id="symbolButtons" class="symbol-buttons"></div>
+          <div class="symbol-hint">تلميح: اضغط على <strong>a/b كسر</strong> أو <strong>محرر المعادلات البصري</strong> لإدخال البسط والمقام مباشرة بدون أكواد.</div>
+        </div>
+
+        <div class="quick-studio-row">
+          <button type="button" id="btnOpenEqBuilder" class="btn-secondary-sm" style="flex:1;">∑ محرر المعادلات البصري</button>
+          <button type="button" id="btnOpenGeoBuilder" class="btn-secondary-sm" style="flex:1;">📐 استوديو الرسم الهندسي</button>
+        </div>
+
+        <div class="form-group full" style="margin-top:10px;">
+          <label class="field-label">نص السؤال الرئيسي (رأس السؤال)</label>
+          <textarea id="qText" class="textarea" rows="3" placeholder="اكتب منطوق السؤال هنا..."></textarea>
+        </div>
+
+        <!-- حاوية ديناميكية للفروع / الخيارات / الأبيات / الآية / القطعة -->
+        <div id="qDynamicContainer" class="dynamic-container"></div>
+
+        <!-- شريط أدوات الكتل الـ 13 (أضف إلى السؤال) -->
+        <div class="blocks-studio-box">
+          <div class="blocks-studio-head">
+            <label class="field-label" style="margin:0;">أضف إلى السؤال (13 أداة متخصصة)</label>
+            <span class="muted" style="font-size:11px;">تُعرض بالترتيب أسفل السؤال</span>
+          </div>
+          <div class="block-tools-grid" id="blockToolsGrid">
+            <button type="button" class="block-tool-btn" data-add-block="equation">∑ معادلة</button>
+            <button type="button" class="block-tool-btn" data-add-block="points">1.2 نقاط</button>
+            <button type="button" class="block-tool-btn" data-add-block="branches">أ.ب فروع</button>
+            <button type="button" class="block-tool-btn" data-add-block="table">⊞ جدول</button>
+            <button type="button" class="block-tool-btn" data-add-block="lines">≡ أسطر إجابة</button>
+            <button type="button" class="block-tool-btn" data-add-block="geometry">📐 رسم هندسي</button>
+            <button type="button" class="block-tool-btn" data-add-block="chemistry">⚗ كيمياء</button>
+            <button type="button" class="block-tool-btn" data-add-block="mcq">☑ خيارات</button>
+            <button type="button" class="block-tool-btn" data-add-block="passage">📄 قطعة</button>
+            <button type="button" class="block-tool-btn" data-add-block="poetry">✒ شعر</button>
+            <button type="button" class="block-tool-btn" data-add-block="quran">﴿﴾ آية / حديث</button>
+            <button type="button" class="block-tool-btn" data-add-block="image">🖼 صورة</button>
+            <button type="button" class="block-tool-btn" data-add-block="matching">⇄ مطابقة</button>
+          </div>
+          <div id="qBlocksList" class="q-blocks-list"></div>
+          <input type="file" id="qBlockImageFile" accept="image/*" class="hidden" />
+        </div>
+
+        <!-- إرفاق صورة تقليدية مع السؤال (للتوافق مع النماذج السابقة) -->
+        <div class="form-group full" style="margin-top:12px;">
+          <label class="field-label">صورة مرفقة رئيسية (اختياري)</label>
+          <div class="q-image-row">
+            <label class="btn-secondary-sm" for="qImageFile">اختيار صورة</label>
+            <input type="file" id="qImageFile" accept="image/*" class="hidden" />
+            <select id="qImageSize" class="input" style="width:auto; padding:6px 10px;">
+              <option value="small">حجم صغير</option>
+              <option value="medium" selected>حجم متوسط</option>
+              <option value="large">حجم كبير</option>
+            </select>
+            <button type="button" id="btnRemoveQImage" class="btn-danger-outline hidden" style="padding:6px 10px;">حذف الصورة</button>
+          </div>
+          <div id="qImagePreviewWrap" class="q-img-preview hidden">
+            <img id="qImagePreview" alt="معاينة صورة السؤال" />
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btnCancelQuestion" class="btn-outline">إلغاء</button>
+        <button type="button" id="btnSaveQuestion" class="btn-primary">حفظ السؤال</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة تأكيد مخصصة -->
+  <div id="confirmModal" class="modal hidden no-print" role="dialog" aria-modal="true" style="align-items:center; padding:16px;">
+    <div class="card" style="width:100%; max-width:380px; margin:0; padding:18px; border-radius:16px;">
+      <h3 style="margin:0 0 8px; font-size:16px; font-weight:800;">تأكيد الإجراء</h3>
+      <p id="confirmMessage" style="margin:0 0 16px; color:var(--text-muted); font-size:13.5px; line-height:1.6;"></p>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <button type="button" id="btnConfirmCancel" class="btn-outline">إلغاء</button>
+        <button type="button" id="btnConfirmOk" class="btn-primary">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة محرر المعادلات البصري المطور (مناهج العراق: رياضيات، فيزياء، كيمياء) -->
+  <div id="equationModal" class="modal hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-sheet eq-modal-sheet">
+      <div class="modal-header">
+        <h3 id="eqModalTitle">محرر المعادلات السريع</h3>
+        <button type="button" id="btnCloseEqModal" class="icon-btn-dark" aria-label="إغلاق">✕</button>
+      </div>
+
+      <!-- المعاينة الحية + الشرائح التفاعلية + لوحة الإدخال السريع -->
+      <div class="eq-sticky-workspace">
+        <div class="eq-preview-head">
+          <label class="field-label eq-compact-label" style="margin:0;">المعاينة الحية (كما تظهر في ورقة A4)</label>
+          <div class="eq-mini-actions">
+            <button type="button" id="btnEqBackspace" class="eq-action-chip" title="حذف آخر جزء">⌫ حذف</button>
+            <button type="button" id="btnEqUndo" class="eq-action-chip" title="تراجع">↶ تراجع</button>
+            <button type="button" id="btnEqClear" class="eq-action-chip danger" title="مسح المعادلة">مسح</button>
+          </div>
+        </div>
+
+        <div id="eqPreviewBox" class="eq-preview-box"></div>
+
+        <!-- شريط الشرائح التفاعلية لأجزاء المعادلة -->
+        <div id="eqTokensBar" class="eq-tokens-bar hidden"></div>
+
+        <!-- لوحة أرقام ومتغيرات وعمليات بضغطة واحدة -->
+        <div class="eq-keypad-wrap">
+          <div class="eq-keypad-row" id="eqQuickOpsStrip">
+            <button type="button" class="eq-op-btn" data-eq-op=" + ">+</button>
+            <button type="button" class="eq-op-btn" data-eq-op=" - ">−</button>
+            <button type="button" class="eq-op-btn" data-eq-op=" × ">×</button>
+            <button type="button" class="eq-op-btn" data-eq-op=" ÷ ">÷</button>
+            <button type="button" class="eq-op-btn" data-eq-op=" = ">=</button>
+            <button type="button" class="eq-op-btn" data-eq-op=" ± ">±</button>
+            <button type="button" class="eq-op-btn" data-eq-op="(">(</button>
+            <button type="button" class="eq-op-btn" data-eq-op=")">)</button>
+            <button type="button" class="eq-op-btn" data-eq-op="²">x²</button>
+            <button type="button" class="eq-op-btn" data-eq-op="³">x³</button>
+          </div>
+          <div class="eq-keypad-row eq-vars-row" id="eqQuickVarsStrip">
+            <button type="button" class="eq-var-btn" data-eq-op="x">x</button>
+            <button type="button" class="eq-var-btn" data-eq-op="y">y</button>
+            <button type="button" class="eq-var-btn" data-eq-op="n">n</button>
+            <button type="button" class="eq-var-btn" data-eq-op="π">π</button>
+            <button type="button" class="eq-var-btn" data-eq-op="θ">θ</button>
+            <button type="button" class="eq-var-btn" data-eq-op="Δ">Δ</button>
+            <button type="button" class="eq-var-btn" data-eq-op=" → ">→</button>
+            <button type="button" class="eq-var-btn" data-eq-op=" ⇌ ">⇌</button>
+            <button type="button" class="eq-var-btn" data-eq-op="0">0</button>
+            <button type="button" class="eq-var-btn" data-eq-op="1">1</button>
+            <button type="button" class="eq-var-btn" data-eq-op="2">2</button>
+            <button type="button" class="eq-var-btn" data-eq-op="3">3</button>
+          </div>
+        </div>
+
+        <div class="eq-quick-ops-row">
+          <input type="text" id="eqPlainAddInput" class="input eq-plain-input" dir="ltr" placeholder="اكتب أي رقم أو رمز أو مركب (مثل 2x أو H₂O) ثم أضف..." />
+          <button type="button" id="btnEqPlainAdd" class="btn-secondary-sm eq-plain-btn">+ أضف</button>
+        </div>
+      </div>
+
+      <!-- تبويبات مبسطة (3 تبويبات رئيسية فقط) -->
+      <div class="modal-body eq-modal-body">
+        <div class="eq-main-tabs" id="eqMainTabs">
+          <button type="button" class="eq-main-tab active" data-eq-main="build">بناء بصري</button>
+          <button type="button" class="eq-main-tab" data-eq-main="iraq">قوالب مناهج العراق</button>
+          <button type="button" class="eq-main-tab" data-eq-main="symbols">رموز وعناصر</button>
+        </div>
+
+        <!-- التبويب 1: البناء البصري المبسط -->
+        <div class="eq-main-panel active" id="eqMainPanel-build">
+          <div class="eq-shape-pills" id="eqBuilderTabs">
+            <button type="button" class="sym-tab active" data-eq-builder="fraction">كسر a/b</button>
+            <button type="button" class="sym-tab" data-eq-builder="root">جذر √</button>
+            <button type="button" class="sym-tab" data-eq-builder="power">أس / سفلي</button>
+            <button type="button" class="sym-tab" data-eq-builder="calculus">تكامل / غاية</button>
+            <button type="button" class="sym-tab" data-eq-builder="special">لوغاريتم / توافيق</button>
+            <button type="button" class="sym-tab" data-eq-builder="matrix">مصفوفة / محدد</button>
+            <button type="button" class="sym-tab" data-eq-builder="chem">سهم كيميائي / نظير</button>
+          </div>
+
+          <!-- 1. الكسر -->
+          <div class="eq-builder-panel active" id="eqPanel-fraction">
+            <div class="eq-visual-fraction-card">
+              <div class="eq-frac-slot">
+                <label class="eq-slot-label" for="eqFracNum">البسط (الأعلى)</label>
+                <input type="text" id="eqFracNum" class="input eq-slot-input" dir="ltr" placeholder="مثال: 3x + 1 أو ΔV" />
+              </div>
+              <div class="eq-frac-divider" aria-hidden="true"></div>
+              <div class="eq-frac-slot">
+                <label class="eq-slot-label" for="eqFracDen">المقام (الأسفل)</label>
+                <input type="text" id="eqFracDen" class="input eq-slot-input" dir="ltr" placeholder="مثال: 2x أو Δt" />
+              </div>
+              <div class="eq-helper-chips" data-chip-target="fraction">
+                <span class="eq-helper-lbl">إدراج في الخانة:</span>
+                <button type="button" class="eq-chip-btn" data-chip="²">²</button>
+                <button type="button" class="eq-chip-btn" data-chip="³">³</button>
+                <button type="button" class="eq-chip-btn" data-chip="[sqrt:x]">√x</button>
+                <button type="button" class="eq-chip-btn" data-chip="±">±</button>
+                <button type="button" class="eq-chip-btn" data-chip="π">π</button>
+                <button type="button" class="eq-chip-btn" data-chip="Δ">Δ</button>
+                <button type="button" class="eq-chip-btn" data-chip="θ">θ</button>
+              </div>
+              <button type="button" id="btnAddVisualFrac" class="btn-secondary eq-add-part-btn">+ إضافة الكسر للمعادلة</button>
+            </div>
+          </div>
+
+          <!-- 2. الجذر -->
+          <div class="eq-builder-panel" id="eqPanel-root">
+            <div class="eq-visual-card">
+              <div class="eq-root-row">
+                <div class="eq-root-deg-wrap">
+                  <label class="eq-slot-label" for="eqRootDeg">الدليل (اختياري)</label>
+                  <input type="text" id="eqRootDeg" class="input eq-slot-input" dir="ltr" placeholder="2 أو 3" />
+                </div>
+                <div class="eq-root-sign">√</div>
+                <div class="eq-root-body-wrap">
+                  <label class="eq-slot-label" for="eqRootBody">المقدار داخل الجذر</label>
+                  <input type="text" id="eqRootBody" class="input eq-slot-input" dir="ltr" placeholder="مثال: b² - 4ac" />
+                </div>
+              </div>
+              <div class="eq-helper-chips" data-chip-target="root">
+                <span class="eq-helper-lbl">إدراج سريع:</span>
+                <button type="button" class="eq-chip-btn" data-chip="²">²</button>
+                <button type="button" class="eq-chip-btn" data-chip="³">³</button>
+                <button type="button" class="eq-chip-btn" data-chip="x">x</button>
+                <button type="button" class="eq-chip-btn" data-chip="y">y</button>
+                <button type="button" class="eq-chip-btn" data-chip="π">π</button>
+              </div>
+              <button type="button" id="btnAddVisualRoot" class="btn-secondary eq-add-part-btn">+ إضافة الجذر للمعادلة</button>
+            </div>
+          </div>
+
+          <!-- 3. الأس والسفلي والمتجه -->
+          <div class="eq-builder-panel" id="eqPanel-power">
+            <div class="eq-visual-card">
+              <div class="segmented-control" style="margin-bottom:8px;">
+                <button type="button" class="seg-btn active" data-pow-mode="sup">أس علوي (xⁿ)</button>
+                <button type="button" class="seg-btn" data-pow-mode="sub">دليل سفلي (H₂)</button>
+                <button type="button" class="seg-btn" data-pow-mode="vec">متجه (F⃗)</button>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="eq-slot-label" for="eqPowBase">الأساس / الرمز</label>
+                  <input type="text" id="eqPowBase" class="input eq-slot-input" dir="ltr" placeholder="مثال: x أو H أو F" />
+                </div>
+                <div class="form-group" id="eqPowExpGroup">
+                  <label class="eq-slot-label" for="eqPowExp" id="eqPowExpLabel">الأس (الأعلى)</label>
+                  <input type="text" id="eqPowExp" class="input eq-slot-input" dir="ltr" placeholder="مثال: 2 أو n أو -6" />
+                </div>
+              </div>
+              <button type="button" id="btnAddVisualPow" class="btn-secondary eq-add-part-btn">+ إضافة للمعادلة</button>
+            </div>
+          </div>
+
+          <!-- 4. التكامل والمجموع والغاية -->
+          <div class="eq-builder-panel" id="eqPanel-calculus">
+            <div class="eq-visual-card">
+              <div class="segmented-control" style="margin-bottom:8px;">
+                <button type="button" class="seg-btn active" data-calc-mode="int">تكامل ∫</button>
+                <button type="button" class="seg-btn" data-calc-mode="sum">مجموع ∑</button>
+                <button type="button" class="seg-btn" data-calc-mode="lim">غاية lim</button>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label class="eq-slot-label" for="eqCalcLow" id="eqCalcLowLbl">الحد السفلي (اتركه فارغاً لغير المحدد)</label>
+                  <input type="text" id="eqCalcLow" class="input eq-slot-input" dir="ltr" placeholder="مثال: 0 أو a" />
+                </div>
+                <div class="form-group" id="eqCalcHighGroup">
+                  <label class="eq-slot-label" for="eqCalcHigh">الحد العلوي</label>
+                  <input type="text" id="eqCalcHigh" class="input eq-slot-input" dir="ltr" placeholder="مثال: 2 أو b" />
+                </div>
+                <div class="form-group full">
+                  <label class="eq-slot-label" for="eqCalcExpr">الدالة / المقدار</label>
+                  <input type="text" id="eqCalcExpr" class="input eq-slot-input" dir="ltr" placeholder="مثال: x² dx" />
+                </div>
+              </div>
+              <button type="button" id="btnAddVisualCalc" class="btn-secondary eq-add-part-btn">+ إضافة للمعادلة</button>
+            </div>
+          </div>
+
+          <!-- 5. لوغاريتم / توافيق / تباديل / مطلق -->
+          <div class="eq-builder-panel" id="eqPanel-special">
+            <div class="eq-visual-card">
+              <div class="segmented-control" style="margin-bottom:8px;">
+                <button type="button" class="seg-btn active" data-spec-mode="log">لوغاريتم log</button>
+                <button type="button" class="seg-btn" data-spec-mode="comb">توافيق C</button>
+                <button type="button" class="seg-btn" data-spec-mode="perm">تباديل P</button>
+                <button type="button" class="seg-btn" data-spec-mode="abs">مطلق |x|</button>
+              </div>
+              <div class="form-grid">
+                <div class="form-group" id="eqSpecAGroup">
+                  <label class="eq-slot-label" for="eqSpecA" id="eqSpecALbl">الأساس (مثل 10 أو a)</label>
+                  <input type="text" id="eqSpecA" class="input eq-slot-input" dir="ltr" placeholder="مثال: 10" />
+                </div>
+                <div class="form-group">
+                  <label class="eq-slot-label" for="eqSpecB" id="eqSpecBLbl">العدد / المقدار</label>
+                  <input type="text" id="eqSpecB" class="input eq-slot-input" dir="ltr" placeholder="مثال: x أو r" />
+                </div>
+              </div>
+              <button type="button" id="btnAddVisualSpecial" class="btn-secondary eq-add-part-btn">+ إضافة للمعادلة</button>
+            </div>
+          </div>
+
+          <!-- 6. المصفوفة والمحدد -->
+          <div class="eq-builder-panel" id="eqPanel-matrix">
+            <div class="eq-visual-card">
+              <div class="segmented-control" style="margin-bottom:8px;">
+                <button type="button" class="seg-btn active" data-mat-mode="matrix">مصفوفة [ ]</button>
+                <button type="button" class="seg-btn" data-mat-mode="det">محدد | |</button>
+              </div>
+              <div class="eq-matrix-inputs">
+                <input type="text" id="eqMat00" class="input eq-slot-input" dir="ltr" placeholder="a" />
+                <input type="text" id="eqMat01" class="input eq-slot-input" dir="ltr" placeholder="b" />
+                <input type="text" id="eqMat10" class="input eq-slot-input" dir="ltr" placeholder="c" />
+                <input type="text" id="eqMat11" class="input eq-slot-input" dir="ltr" placeholder="d" />
+              </div>
+              <button type="button" id="btnAddVisualMatrix" class="btn-secondary eq-add-part-btn">+ إضافة للمعادلة</button>
+            </div>
+          </div>
+
+          <!-- 7. السهم الكيميائي والنظير النووي -->
+          <div class="eq-builder-panel" id="eqPanel-chem">
+            <div class="eq-visual-card">
+              <div class="segmented-control" style="margin-bottom:8px;">
+                <button type="button" class="seg-btn active" data-chem-mode="arrow">سهم تفاعل →</button>
+                <button type="button" class="seg-btn" data-chem-mode="rev">سهم انعكاسي ⇌</button>
+                <button type="button" class="seg-btn" data-chem-mode="iso">نظير نووي</button>
+              </div>
+              <div id="eqChemArrowFields" class="form-grid">
+                <div class="form-group">
+                  <label class="eq-slot-label" for="eqChemTop">الشرط أعلى السهم</label>
+                  <input type="text" id="eqChemTop" class="input eq-slot-input" placeholder="مثال: Δ أو H₂SO₄" />
+                </div>
+                <div class="form-group">
+                  <label class="eq-slot-label" for="eqChemBot">الشرط أسفل السهم (اختياري)</label>
+                  <input type="text" id="eqChemBot" class="input eq-slot-input" placeholder="مثال: عامل مساعد أو ضغط" />
+                </div>
+              </div>
+              <div id="eqChemIsoFields" class="form-grid hidden">
+                <div class="form-group">
+                  <label class="eq-slot-label" for="eqIsoMass">العدد الكتلي (أعلى)</label>
+                  <input type="text" id="eqIsoMass" class="input eq-slot-input" dir="ltr" placeholder="238" />
+                </div>
+                <div class="form-group">
+                  <label class="eq-slot-label" for="eqIsoAtomic">العدد الذري (أسفل)</label>
+                  <input type="text" id="eqIsoAtomic" class="input eq-slot-input" dir="ltr" placeholder="92" />
+                </div>
+                <div class="form-group full">
+                  <label class="eq-slot-label" for="eqIsoSym">رمز العنصر</label>
+                  <input type="text" id="eqIsoSym" class="input eq-slot-input" dir="ltr" placeholder="U أو He أو C" />
+                </div>
+              </div>
+              <button type="button" id="btnAddVisualChem" class="btn-secondary eq-add-part-btn">+ إضافة للمعادلة</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- التبويب 2: قوالب مناهج العراق الجاهزة (رياضيات، فيزياء، كيمياء) -->
+        <div class="eq-main-panel" id="eqMainPanel-iraq">
+          <div class="symbol-tabs eq-iraq-cats" id="eqIraqCats">
+            <button type="button" class="sym-tab active" data-iraq-cat="math">رياضيات</button>
+            <button type="button" class="sym-tab" data-iraq-cat="physics">فيزياء</button>
+            <button type="button" class="sym-tab" data-iraq-cat="chemistry">كيمياء</button>
+          </div>
+          <div id="eqIraqList" class="eq-iraq-grid"></div>
+        </div>
+
+        <!-- التبويب 3: الرموز والعناصر العلمية -->
+        <div class="eq-main-panel" id="eqMainPanel-symbols">
+          <div class="symbol-tabs eq-symbol-tabs" id="eqTabsBar">
+            <button type="button" class="sym-tab active" data-eq-tab="math">رياضيات وهندسة</button>
+            <button type="button" class="sym-tab" data-eq-tab="physics">فيزياء ووحدات</button>
+            <button type="button" class="sym-tab" data-eq-tab="chemistry">كيمياء ومركبات</button>
+          </div>
+          <div id="eqSymbolButtons" class="symbol-buttons eq-symbol-buttons"></div>
+        </div>
+
+        <!-- خيار متقدم مخفي للتعديل النصي المباشر -->
+        <div class="eq-advanced-wrap">
+          <button type="button" id="btnToggleEqRaw" class="eq-raw-toggle-btn">خيارات متقدمة: تعديل النص الخام يدوياً ▾</button>
+          <div id="eqRawBox" class="hidden" style="margin-top:6px;">
+            <textarea id="eqInput" class="textarea eq-textarea" rows="2" dir="ltr" placeholder="الصيغة الداخلية للمعادلة..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer eq-modal-footer">
+        <button type="button" id="btnCancelEq" class="btn-outline">إلغاء</button>
+        <button type="button" id="btnInsertEq" class="btn-primary">إدراج المعادلة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة استوديو الرسم الهندسي التفاعلي -->
+  <div id="geometryModal" class="modal hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-sheet geo-modal-sheet">
+      <div class="modal-header">
+        <h3>استوديو الرسم الهندسي التفاعلي</h3>
+        <button type="button" id="btnCloseGeoModal" class="icon-btn-dark">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="geo-top-bar">
+          <select id="geoPresetSelect" class="input" style="flex:1;"></select>
+          <button type="button" id="btnGeoReplaceShape" class="btn-outline-sm">تعيين</button>
+          <button type="button" id="btnGeoAddShape" class="btn-secondary-sm">+ إضافة شكل</button>
+        </div>
+
+        <div id="geoShapesBar" class="geo-shapes-bar"></div>
+
+        <!-- مساحة الرسم التفاعلية مع سحب الرؤوس -->
+        <div class="geo-canvas-hint">اسحب أي رأس (الدائرة الزرقاء) لتغيير أبعاد وزوايا الشكل مباشرة</div>
+        <div id="geoCanvasWrap" class="geo-canvas-wrap"></div>
+
+        <!-- خيارات الشكل والمشهد -->
+        <div class="geo-options-row">
+          <label class="geo-check-chip"><input type="checkbox" id="geoFillToggle" checked /> تظليل الشكل</label>
+          <label class="geo-check-chip"><input type="checkbox" id="geoGridToggle" /> شبكة في الورقة</label>
+          <div class="geo-color-wrap">
+            <span>اللون:</span>
+            <input type="color" id="geoStrokeColor" value="#1E3A8A" />
+          </div>
+          <div class="geo-width-wrap">
+            <span>الحجم: <strong id="geoWidthLbl">68%</strong></span>
+            <input type="range" id="geoWidthRange" min="30" max="100" step="2" value="68" />
+          </div>
+        </div>
+
+        <div class="form-group full" style="margin-top:8px;">
+          <label class="field-label">تسمية / تعليق أسفل الرسم (اختياري)</label>
+          <input type="text" id="geoCaptionInput" class="input" placeholder="مثال: الشكل (1) مثلث قائم الزاوية في B" />
+        </div>
+
+        <!-- تحرير الرؤوس وجميع الزوايا -->
+        <div class="geo-subpanel">
+          <div class="geo-subpanel-head">
+            <span class="field-label" style="margin:0;">الرؤوس والزوايا (قائمة 90° / حادة / منفرجة / رموز)</span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="btnGeoAutoAngles" class="btn-outline-sm">حساب الزوايا تلقائياً</button>
+              <button type="button" id="btnGeoAddVertex" class="btn-outline-sm">+ رأس</button>
+            </div>
+          </div>
+          <div id="geoVerticesEditor" class="geo-vertices-editor"></div>
+        </div>
+
+        <!-- تحرير تسميات الأضلاع -->
+        <div class="geo-subpanel">
+          <div class="geo-subpanel-head">
+            <span class="field-label" style="margin:0;">تسميات الأضلاع / الأبعاد</span>
+          </div>
+          <div id="geoEdgesEditor" class="geo-edges-editor"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnCancelGeo" class="btn-outline">إلغاء</button>
+        <button type="button" id="btnInsertGeo" class="btn-primary">إدراج الرسم في السؤال</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- إشعار منبثق (Toast) -->
+  <div id="toast" class="toast hidden no-print"></div>
+
+  <script src="js/symbols.js"></script>
+  <script src="js/geometry.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/app.js"></script>
+  <!-- الرسالة الترحيبية عند فتح التطبيق -->
+  <div id="welcomeModal" class="modal welcome-modal hidden no-print" role="dialog" aria-modal="true" aria-labelledby="welcomeAppTitle">
+    <div class="welcome-card">
+      <div class="welcome-badge-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+          <polyline points="10 9 9 9 8 9"/>
+        </svg>
+      </div>
+      <h2 id="welcomeAppTitle" class="welcome-title">Exam Maker</h2>
+      <p class="welcome-dev">تصميم وتطوير المهندس عادل محمد</p>
+      <div class="welcome-divider"></div>
+      <p class="welcome-dedication">مجاني بالكامل ليكون صدقة جارية عن روح المرحوم والدي محمد حسين صالح . نسألكم الدعاء .</p>
+      <button type="button" id="btnCloseWelcome" class="btn-primary welcome-start-btn">ابدأ الآن</button>
+    </div>
+  </div>
+
+</body>
+</html>
