@@ -1,37 +1,26 @@
-name: exammaker_mobile
-description: تطبيق صانع الأسئلة الامتحانية بمقاس A4
+name: exam_maker_arabic
+description: "صانع الأسئلة الامتحانية - Exam Maker v18"
 publish_to: 'none'
-version: 1.0.17+17
+version: 18.0.0+18
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ">=3.3.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  webview_flutter: ^4.7.0
+  webview_flutter: ^4.10.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_lints: ^4.0.0
 
 flutter:
   uses-material-design: true
   assets:
-    - assets/web/index.html
-    - assets/web/manifest.json
-    - assets/web/sw.js
-    - assets/web/css/style.css
-    - assets/web/css/fonts-offline.css
-    - assets/web/fonts/NotoKufiArabic-Regular.ttf
-    - assets/web/fonts/NotoKufiArabic-Bold.ttf
-    - assets/web/fonts/NotoNaskhArabic-Regular.ttf
-    - assets/web/fonts/NotoNaskhArabic-Bold.ttf
-    - assets/web/fonts/NotoSansArabic-Regular.ttf
-    - assets/web/fonts/NotoSansArabic-Bold.ttf
-    - assets/web/js/symbols.js
-    - assets/web/js/geometry.js
-    - assets/web/js/templates.js
-    - assets/web/js/storage.js
-    - assets/web/js/renderer.js
-    - assets/web/js/app.js
+    - assets/web/
+    - assets/web/assets/
+    - assets/web/css/
+    - assets/web/js/
+    - assets/web/fonts/

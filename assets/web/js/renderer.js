@@ -187,14 +187,7 @@ window.ExamRenderer = {
     const cleanTitle = this.cleanQuestionTitle(q.text, isLTR);
     let bodyHtml = '';
 
-    // 1. حقول السؤال التقليدية (توافق كامل مع القوالب والنماذج السابقة)
-    if (q.image) {
-      const pctMap = { small: 40, medium: 65, large: 90 };
-      const pct = q.imageWidthPct || pctMap[q.imageSize || 'medium'] || 65;
-      const cap = q.imageCaption ? `<div class="paper-img-caption">${esc(q.imageCaption)}</div>` : '';
-      bodyHtml += `<div class="paper-q-img-wrap"><img src="${q.image}" style="width:${pct}%;max-width:100%;height:auto;" alt="شكل توضيحي" />${cap}</div>`;
-    }
-
+    // 1. حقول السؤال التقليدية (الآيات، القطع، الشعر، النقاط، الفروع، الاختيارات)
     if (q.type === 'quran' && q.quranText) {
       bodyHtml += `<div class="paper-quran-box">${fmt(q.quranText)}</div>`;
     }
@@ -230,9 +223,25 @@ window.ExamRenderer = {
       }
     }
 
-    // 2. الكتل الغنية المضافة عبر شريط «أضف إلى السؤال» (13 أداة)
-    if (Array.isArray(q.blocks) && q.blocks.length) {
-      bodyHtml += q.blocks.map((b) => this.renderBlockHTML(b, labels, fmt, esc)).join('');
+    // 2. الكتل الغنية المضافة عبر شريط «أضف إلى السؤال» (الكتل غير الصورية أولاً)
+    const allBlocks = Array.isArray(q.blocks) ? q.blocks : [];
+    const nonImageBlocks = allBlocks.filter((b) => b && b.type !== 'image');
+    const imageBlocks = allBlocks.filter((b) => b && b.type === 'image');
+
+    if (nonImageBlocks.length) {
+      bodyHtml += nonImageBlocks.map((b) => this.renderBlockHTML(b, labels, fmt, esc)).join('');
+    }
+
+    // 3. الصور المرفقة من الجهاز تظهر دائماً في نهاية السؤال بعد جميع الفروع والنقاط والمتطلبات
+    if (imageBlocks.length) {
+      bodyHtml += imageBlocks.map((b) => this.renderBlockHTML(b, labels, fmt, esc)).join('');
+    }
+
+    if (q.image) {
+      const pctMap = { small: 40, medium: 65, large: 90 };
+      const pct = q.imageWidthPct || pctMap[q.imageSize || 'medium'] || 65;
+      const cap = q.imageCaption ? `<div class="paper-img-caption">${esc(q.imageCaption)}</div>` : '';
+      bodyHtml += `<div class="paper-q-img-wrap"><img src="${q.image}" style="width:${pct}%;max-width:100%;height:auto;" alt="شكل توضيحي" />${cap}</div>`;
     }
 
     return `
@@ -286,10 +295,10 @@ window.ExamRenderer = {
         <div class="paper-header-center">
           ${logoHtml}
           ${exam.examTitle ? `<div class="paper-exam-title">${esc(exam.examTitle)}</div>` : ''}
+          ${exam.term ? `<div class="paper-exam-term">${labels.term} ${esc(exam.term)}</div>` : ''}
         </div>
 
         <div class="paper-header-col end-col">
-          ${exam.term ? `<div>${labels.term} ${esc(exam.term)}</div>` : ''}
           ${exam.date ? `<div>${labels.date} ${esc(exam.date)}</div>` : ''}
           ${exam.time ? `<div>${labels.time} ${esc(exam.time)}</div>` : ''}
         </div>
@@ -579,6 +588,7 @@ window.ExamRenderer = {
   .paper-header-center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .paper-logo { max-height: 58px; max-width: 88px; object-fit: contain; }
   .paper-exam-title { font-size: 1.1em; font-weight: 800; color: var(--paper-accent); border: 1.5px solid var(--paper-accent); padding: 2px 14px; border-radius: 6px; }
+  .paper-exam-term { font-size: 0.92em; font-weight: 700; color: var(--paper-accent); margin-top: 2px; }
   .paper-cont-header { display: flex; justify-content: space-between; font-size: 0.86em; font-weight: 700; color: var(--paper-accent); padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1.5px solid var(--paper-accent); }
   .paper-student-name-row { display: flex; align-items: baseline; gap: 8px; font-size: 0.94em; padding: 5px 4px 7px; border-bottom: 1px dashed #9CA3AF; margin-bottom: 6px; color: #111827; }
   .student-name-line { flex: 1; border-bottom: 1.5px dotted #4B5563; height: 1em; }

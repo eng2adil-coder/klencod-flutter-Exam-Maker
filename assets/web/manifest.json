@@ -1,20 +1,10 @@
 {
-  "name": "صانع الأسئلة الامتحانية - ExamMaker",
-  "short_name": "الأسئلة الامتحانية",
-  "description": "تطبيق موبايل احترافي لكتابة وتنسيق وطباعة الأسئلة الامتحانية بمقاس A4 لجميع المواد",
-  "start_url": "./index.html",
+  "name": "Exam Maker v18 - صانع الأسئلة الامتحانية",
+  "short_name": "Exam Maker",
+  "start_url": "index.html",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#F4F6FA",
+  "background_color": "#F4F6FB",
   "theme_color": "#3B49DF",
   "lang": "ar",
-  "dir": "rtl",
-  "icons": [
-    {
-      "src": "assets/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
+  "dir": "rtl"
 }
