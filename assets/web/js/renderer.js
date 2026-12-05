@@ -288,8 +288,6 @@ window.ExamRenderer = {
         <div class="paper-header-col">
           ${exam.ministry ? `<div>${esc(exam.ministry)}</div>` : ''}
           ${exam.school ? `<div>${esc(exam.school)}</div>` : ''}
-          <div>${labels.subject} ${esc(subjectDisp)}</div>
-          ${exam.grade ? `<div>${labels.grade} ${esc(exam.grade)}</div>` : ''}
         </div>
 
         <div class="paper-header-center">
@@ -299,6 +297,8 @@ window.ExamRenderer = {
         </div>
 
         <div class="paper-header-col end-col">
+          <div>${labels.subject} ${esc(subjectDisp)}</div>
+          ${exam.grade ? `<div>${labels.grade} ${esc(exam.grade)}</div>` : ''}
           ${exam.date ? `<div>${labels.date} ${esc(exam.date)}</div>` : ''}
           ${exam.time ? `<div>${labels.time} ${esc(exam.time)}</div>` : ''}
         </div>
