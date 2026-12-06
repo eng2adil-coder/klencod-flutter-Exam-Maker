@@ -2394,18 +2394,6 @@ body.dark-mode .paper-viewport {
   color: var(--text);
 }
 
-.welcome-ver {
-  display: inline-block;
-  font-size: 13px;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--primary);
-  vertical-align: middle;
-  margin-inline-start: 4px;
-}
 
 .welcome-contact {
   display: inline-flex;
