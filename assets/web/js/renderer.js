@@ -89,6 +89,39 @@ window.ExamRenderer = {
         };
   },
 
+  normalizeRichItem(item) {
+    if (item && typeof item === 'object') {
+      return {
+        text: String(item.text || ''),
+        subLayout: item.subLayout || 'cols-2',
+        subOptions: Array.isArray(item.subOptions)
+          ? item.subOptions.map((s) => String(s || '')).filter((s) => s.trim() !== '')
+          : []
+      };
+    }
+    return {
+      text: String(item || ''),
+      subLayout: 'cols-2',
+      subOptions: []
+    };
+  },
+
+  renderSubOptionsHTML(norm, labels, fmt) {
+    if (!norm || !norm.subOptions || !norm.subOptions.length) return '';
+    const layout = norm.subLayout || 'cols-2';
+    if (layout === 'list') {
+      const rows = norm.subOptions
+        .map((opt, idx) => `<div class="paper-sub-list-item"><strong>${idx + 1}-</strong><span>${fmt(opt)}</span></div>`)
+        .join('');
+      return `<div class="paper-sub-list">${rows}</div>`;
+    }
+    const colsClass = layout === 'cols-4' ? 'cols-4' : 'cols-2';
+    const cells = norm.subOptions
+      .map((opt, idx) => `<div class="paper-sub-opt-item"><strong>${labels.branches[idx] || (idx + 1)})</strong><span>${fmt(opt)}</span></div>`)
+      .join('');
+    return `<div class="paper-sub-options ${colsClass}">${cells}</div>`;
+  },
+
   renderBlockHTML(block, labels, fmt, esc) {
     if (!block || !block.type) return '';
     switch (block.type) {
@@ -103,22 +136,52 @@ window.ExamRenderer = {
           : '';
 
       case 'points': {
-        const items = (block.items || []).filter(Boolean);
+        const items = (block.items || [])
+          .map((it) => this.normalizeRichItem(it))
+          .filter((it) => it.text.trim() || it.subOptions.length);
         if (!items.length) return '';
-        return `<div class="paper-tf-list">${items.map((it, i) => `<div><strong>${i + 1}-</strong> ${fmt(it)}</div>`).join('')}</div>`;
+        return `<div class="paper-tf-list">${items.map((it, i) => `
+          <div class="paper-point-item">
+            <strong>${i + 1}-</strong>
+            <div class="paper-item-content">
+              ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
+              ${this.renderSubOptionsHTML(it, labels, fmt)}
+            </div>
+          </div>
+        `).join('')}</div>`;
       }
 
       case 'branches': {
-        const items = (block.items || []).filter(Boolean);
+        const items = (block.items || [])
+          .map((it) => this.normalizeRichItem(it))
+          .filter((it) => it.text.trim() || it.subOptions.length);
         if (!items.length) return '';
-        return `<div class="paper-branches">${items.map((it, i) => `<div class="paper-branch-item"><strong>${labels.branches[i] || (i + 1)}-</strong><span>${fmt(it)}</span></div>`).join('')}</div>`;
+        return `<div class="paper-branches">${items.map((it, i) => `
+          <div class="paper-branch-item">
+            <strong>${labels.branches[i] || (i + 1)}-</strong>
+            <div class="paper-item-content">
+              ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
+              ${this.renderSubOptionsHTML(it, labels, fmt)}
+            </div>
+          </div>
+        `).join('')}</div>`;
       }
 
       case 'mcq': {
-        const items = (block.items || []).filter(Boolean);
+        const items = (block.items || [])
+          .map((it) => this.normalizeRichItem(it))
+          .filter((it) => it.text.trim() || it.subOptions.length);
         if (!items.length) return '';
         const cols = block.cols === 4 ? 'cols-4' : 'cols-2';
-        return `<div class="paper-mcq-grid ${cols}">${items.map((it, i) => `<div><strong>${labels.branches[i] || (i + 1)})</strong> ${fmt(it)}</div>`).join('')}</div>`;
+        return `<div class="paper-mcq-grid ${cols}">${items.map((it, i) => `
+          <div class="paper-sub-opt-item">
+            <strong>${labels.branches[i] || (i + 1)})</strong>
+            <div class="paper-item-content">
+              ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
+              ${this.renderSubOptionsHTML(it, labels, fmt)}
+            </div>
+          </div>
+        `).join('')}</div>`;
       }
 
       case 'table': {
@@ -235,18 +298,40 @@ window.ExamRenderer = {
     }
 
     if (Array.isArray(q.items) && q.items.length) {
-      if (q.type === 'mcq') {
-        const opts = q.items.map((item, i) => `<div><strong>${i + 1}-</strong> ${fmt(item)}</div>`).join('');
-        bodyHtml += `<div class="paper-mcq-grid cols-2">${opts}</div>`;
-      } else if (q.type === 'tf' || q.type === 'fill') {
-        const list = q.items.map((item, i) => `<div><strong>${i + 1}-</strong> ${fmt(item)}</div>`).join('');
-        bodyHtml += `<div class="paper-tf-list">${list}</div>`;
-      } else {
-        const list = q.items.map((item, i) => {
-          const letter = labels.branches[i] || (i + 1);
-          return `<div class="paper-branch-item"><strong>${letter}-</strong><span>${fmt(item)}</span></div>`;
-        }).join('');
-        bodyHtml += `<div class="paper-branches">${list}</div>`;
+      const normItems = q.items
+        .map((it) => this.normalizeRichItem(it))
+        .filter((it) => it.text.trim() || it.subOptions.length);
+      if (normItems.length) {
+        const hasAnySub = normItems.some((it) => it.subOptions.length > 0);
+        if (q.type === 'mcq' && !hasAnySub) {
+          const opts = normItems.map((it, i) => `<div class="paper-point-item"><strong>${i + 1}-</strong><div class="paper-item-content">${fmt(it.text)}</div></div>`).join('');
+          bodyHtml += `<div class="paper-mcq-grid cols-2">${opts}</div>`;
+        } else if (q.type === 'mcq' || q.type === 'tf' || q.type === 'fill') {
+          const list = normItems.map((it, i) => `
+            <div class="paper-point-item">
+              <strong>${i + 1}-</strong>
+              <div class="paper-item-content">
+                ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
+                ${this.renderSubOptionsHTML(it, labels, fmt)}
+              </div>
+            </div>
+          `).join('');
+          bodyHtml += `<div class="paper-tf-list">${list}</div>`;
+        } else {
+          const list = normItems.map((it, i) => {
+            const letter = labels.branches[i] || (i + 1);
+            return `
+              <div class="paper-branch-item">
+                <strong>${letter}-</strong>
+                <div class="paper-item-content">
+                  ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
+                  ${this.renderSubOptionsHTML(it, labels, fmt)}
+                </div>
+              </div>
+            `;
+          }).join('');
+          bodyHtml += `<div class="paper-branches">${list}</div>`;
+        }
       }
     }
 
@@ -332,7 +417,7 @@ window.ExamRenderer = {
         </div>
       </div>
       ${studentNameHtml}
-      ${exam.note ? `<div class="paper-note">${esc(exam.note)}</div>` : ''}
+      ${exam.note ? `<div class="paper-note">${window.ExamSymbols.formatRichText(exam.note)}</div>` : ''}
     `;
   },
 
@@ -639,7 +724,13 @@ window.ExamRenderer = {
   .paper-q-num { color: var(--paper-accent); font-weight: 800; margin-inline-end: 6px; }
   .paper-q-marks { font-weight: 700; font-size: 0.88em; color: var(--paper-accent); white-space: nowrap; }
   .paper-branches, .paper-tf-list { padding-inline-start: 22px; display: flex; flex-direction: column; gap: 4px; margin-top: 3px; }
-  .paper-branch-item { display: flex; gap: 6px; }
+  .paper-branch-item, .paper-point-item { display: flex; align-items: flex-start; gap: 6px; }
+  .paper-item-content { flex: 1; min-width: 0; }
+  .paper-sub-options { display: grid; gap: 4px 14px; margin-top: 4px; padding-inline-start: 6px; }
+  .paper-sub-options.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .paper-sub-options.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .paper-sub-list { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; padding-inline-start: 8px; }
+  .paper-sub-opt-item, .paper-sub-list-item { display: flex; align-items: flex-start; gap: 4px; }
   .paper-mcq-grid { display: grid; gap: 5px 16px; padding-inline-start: 22px; margin-top: 5px; }
   .paper-mcq-grid.cols-2 { grid-template-columns: 1fr 1fr; }
   .paper-mcq-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }

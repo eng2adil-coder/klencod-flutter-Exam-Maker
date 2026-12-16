@@ -15,6 +15,7 @@
     secResetNumbering: false,
     modalQuestionImage: '',
     modalBlocks: [],
+    modalDynItems: [],
     activeSymbolCat: 'math',
     activeEqMain: 'build',
     activeEqTab: 'math',
@@ -256,6 +257,206 @@
       target.setSelectionRange(pos, pos);
     }
     target.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function autoGrowTextarea(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    const minH = el.classList.contains('cell-ta') ? 32 : 38;
+    const h = el.scrollHeight || minH;
+    el.style.height = `${Math.max(minH, h)}px`;
+  }
+
+  function refreshAutoGrowTextareas(root = document) {
+    requestAnimationFrame(() => {
+      root.querySelectorAll('textarea.auto-grow-ta').forEach(autoGrowTextarea);
+    });
+  }
+
+  function itemToObj(it) {
+    if (it && typeof it === 'object') {
+      return {
+        text: String(it.text || ''),
+        subLayout: it.subLayout || 'cols-2',
+        subOptions: Array.isArray(it.subOptions) ? it.subOptions.map((s) => String(s || '')) : []
+      };
+    }
+    return { text: String(it || ''), subLayout: 'cols-2', subOptions: [] };
+  }
+
+  function compactItemForSave(it) {
+    const obj = itemToObj(it);
+    const cleanText = obj.text.trim();
+    const cleanSubs = obj.subOptions.map((s) => s.trim()).filter(Boolean);
+    if (!cleanText && !cleanSubs.length) return null;
+    if (!cleanSubs.length) return cleanText;
+    return {
+      text: cleanText,
+      subLayout: obj.subLayout || 'cols-2',
+      subOptions: cleanSubs
+    };
+  }
+
+  function createAutoGrowTa(value, placeholder, extraClass = '') {
+    const ta = document.createElement('textarea');
+    ta.className = `textarea auto-grow-ta${extraClass ? ' ' + extraClass : ''}`;
+    ta.rows = 1;
+    ta.setAttribute('enterkeyhint', 'enter');
+    ta.placeholder = placeholder || '';
+    ta.value = value || '';
+    ta.onfocus = () => {
+      state.lastFocusedInput = ta;
+      autoGrowTextarea(ta);
+    };
+    return ta;
+  }
+
+  function buildEditableItemCard({
+    label,
+    itemObj,
+    placeholder,
+    allowSubOptions = true,
+    extraTaClass = '',
+    onChange,
+    onDelete,
+    onRerender
+  }) {
+    const card = document.createElement('div');
+    card.className = 'dyn-item-card';
+
+    const row = document.createElement('div');
+    row.className = 'dyn-row';
+
+    const lblSpan = document.createElement('span');
+    lblSpan.className = 'dyn-label';
+    lblSpan.textContent = label;
+
+    const ta = createAutoGrowTa(itemObj.text, placeholder, extraTaClass);
+    ta.oninput = () => {
+      itemObj.text = ta.value;
+      autoGrowTextarea(ta);
+      if (onChange) onChange();
+    };
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'q-ctrl-btn danger';
+    delBtn.title = 'حذف';
+    delBtn.textContent = '✕';
+    delBtn.onclick = () => {
+      if (onDelete) onDelete();
+    };
+
+    row.appendChild(lblSpan);
+    row.appendChild(ta);
+    row.appendChild(delBtn);
+    card.appendChild(row);
+
+    if (allowSubOptions) {
+      if (!Array.isArray(itemObj.subOptions)) itemObj.subOptions = [];
+      if (!itemObj.subLayout) itemObj.subLayout = 'cols-2';
+
+      if (itemObj.subOptions.length === 0) {
+        const toggleWrap = document.createElement('div');
+        toggleWrap.className = 'sub-opt-toggle-wrap';
+        const addSubBtn = document.createElement('button');
+        addSubBtn.type = 'button';
+        addSubBtn.className = 'sub-opt-toggle-btn';
+        addSubBtn.textContent = '+ إضافة خيارات داخل هذا العنصر';
+        addSubBtn.onclick = () => {
+          itemObj.subOptions = ['', ''];
+          if (onChange) onChange();
+          if (onRerender) onRerender();
+        };
+        toggleWrap.appendChild(addSubBtn);
+        card.appendChild(toggleWrap);
+      } else {
+        const subBox = document.createElement('div');
+        subBox.className = 'sub-opts-box';
+
+        const subHead = document.createElement('div');
+        subHead.className = 'sub-opts-head';
+        subHead.innerHTML = `
+          <div class="sub-opts-pills">
+            <span class="field-label" style="font-size:11.5px;">خيارات فرعية:</span>
+            <button type="button" class="mini-pill ${itemObj.subLayout === 'cols-2' ? 'active' : ''}" data-slay="cols-2">عمودان (أ، ب)</button>
+            <button type="button" class="mini-pill ${itemObj.subLayout === 'cols-4' ? 'active' : ''}" data-slay="cols-4">4 أعمدة</button>
+            <button type="button" class="mini-pill ${itemObj.subLayout === 'list' ? 'active' : ''}" data-slay="list">نقاط (1، 2)</button>
+          </div>
+          <button type="button" class="q-ctrl-btn danger" data-sact="clearSubs" title="إزالة جميع الخيارات الفرعية">✕</button>
+        `;
+        subHead.querySelectorAll('[data-slay]').forEach((pb) => {
+          pb.onclick = () => {
+            itemObj.subLayout = pb.dataset.slay;
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+        });
+        subHead.querySelector('[data-sact="clearSubs"]').onclick = () => {
+          itemObj.subOptions = [];
+          if (onChange) onChange();
+          if (onRerender) onRerender();
+        };
+        subBox.appendChild(subHead);
+
+        const subList = document.createElement('div');
+        subList.className = 'sub-opts-list';
+        const isLTR = (getCurrentExam() && getCurrentExam().dir === 'ltr');
+        const branchLetters = isLTR
+          ? window.ExamTemplates.englishBranchLetters
+          : window.ExamTemplates.arabicBranchLetters;
+
+        itemObj.subOptions.forEach((sVal, sIdx) => {
+          const sRow = document.createElement('div');
+          sRow.className = 'dyn-row sub-opt-row';
+
+          const sLbl = document.createElement('span');
+          sLbl.className = 'dyn-label';
+          sLbl.textContent = itemObj.subLayout === 'list'
+            ? `${sIdx + 1}-`
+            : `${branchLetters[sIdx] || (sIdx + 1)})`;
+
+          const sTa = createAutoGrowTa(sVal, 'اكتب الخيار هنا...', 'sub-opt-ta');
+          sTa.oninput = () => {
+            itemObj.subOptions[sIdx] = sTa.value;
+            autoGrowTextarea(sTa);
+            if (onChange) onChange();
+          };
+
+          const sDel = document.createElement('button');
+          sDel.type = 'button';
+          sDel.className = 'q-ctrl-btn danger';
+          sDel.textContent = '✕';
+          sDel.onclick = () => {
+            itemObj.subOptions.splice(sIdx, 1);
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+
+          sRow.appendChild(sLbl);
+          sRow.appendChild(sTa);
+          sRow.appendChild(sDel);
+          subList.appendChild(sRow);
+        });
+        subBox.appendChild(subList);
+
+        const addMoreBtn = document.createElement('button');
+        addMoreBtn.type = 'button';
+        addMoreBtn.className = 'btn-outline-sm';
+        addMoreBtn.style.alignSelf = 'flex-start';
+        addMoreBtn.textContent = '+ إضافة خيار آخر';
+        addMoreBtn.onclick = () => {
+          itemObj.subOptions.push('');
+          if (onChange) onChange();
+          if (onRerender) onRerender();
+        };
+        subBox.appendChild(addMoreBtn);
+
+        card.appendChild(subBox);
+      }
+    }
+
+    return card;
   }
 
   function applyUnderlineToActiveInput() {
@@ -632,8 +833,10 @@
       const el = $(elId);
       if (!el) return;
       el.value = exam[key] || '';
+      if (el.classList.contains('auto-grow-ta')) autoGrowTextarea(el);
       el.oninput = () => {
         exam[key] = el.value;
+        if (el.classList.contains('auto-grow-ta')) autoGrowTextarea(el);
         exam.updatedAt = new Date().toISOString().slice(0, 10);
         if (key === 'subject') {
           const trimmed = el.value.trim();
@@ -996,26 +1199,28 @@
         }
 
         const listDiv = document.createElement('div');
-        listDiv.style.cssText = 'display:flex;flex-direction:column;gap:5px;margin-bottom:6px;';
-        (b.items || []).forEach((val, iIdx) => {
-          const row = document.createElement('div');
-          row.className = 'dyn-row';
+        listDiv.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-bottom:6px;';
+        const isLTRNow = (getCurrentExam() && getCurrentExam().dir === 'ltr');
+        const branchLettersNow = isLTRNow
+          ? window.ExamTemplates.englishBranchLetters
+          : window.ExamTemplates.arabicBranchLetters;
+        b.items = (b.items || []).map(itemToObj);
+        b.items.forEach((itemObj, iIdx) => {
           const lbl = b.type === 'points'
             ? `${iIdx + 1}`
-            : (window.ExamTemplates.arabicBranchLetters[iIdx] || (iIdx + 1));
-          row.innerHTML = `
-            <span class="dyn-label">${lbl}</span>
-            <input type="text" class="input" value="${esc(val)}" placeholder="اكتب النص هنا..." />
-            <button type="button" class="q-ctrl-btn danger">✕</button>
-          `;
-          const inp = row.querySelector('input');
-          inp.onfocus = () => { state.lastFocusedInput = inp; };
-          inp.oninput = () => { b.items[iIdx] = inp.value; };
-          row.querySelector('button').onclick = () => {
-            b.items.splice(iIdx, 1);
-            renderModalBlocks();
-          };
-          listDiv.appendChild(row);
+            : (branchLettersNow[iIdx] || (iIdx + 1));
+          const itemCard = buildEditableItemCard({
+            label: lbl,
+            itemObj,
+            placeholder: 'اكتب النص هنا... (يمكنك النزول لسطر جديد ↵)',
+            allowSubOptions: b.type !== 'mcq',
+            onDelete: () => {
+              b.items.splice(iIdx, 1);
+              renderModalBlocks();
+            },
+            onRerender: () => renderModalBlocks()
+          });
+          listDiv.appendChild(itemCard);
         });
         body.appendChild(listDiv);
 
@@ -1024,7 +1229,7 @@
         addBtn.className = 'btn-outline-sm';
         addBtn.textContent = '+ إضافة عنصر';
         addBtn.onclick = () => {
-          b.items.push('');
+          b.items.push(itemToObj(''));
           renderModalBlocks();
         };
         body.appendChild(addBtn);
@@ -1066,13 +1271,15 @@
           const tr = document.createElement('tr');
           rowArr.forEach((cellVal, cIdx) => {
             const td = document.createElement('td');
-            const inp = document.createElement('input');
-            inp.type = 'text';
-            inp.className = 'input';
-            inp.value = cellVal;
-            inp.placeholder = rIdx === 0 && b.hasHeader ? `عنوان ${cIdx + 1}` : '';
-            inp.onfocus = () => { state.lastFocusedInput = inp; };
-            inp.oninput = () => { b.rows[rIdx][cIdx] = inp.value; };
+            const inp = createAutoGrowTa(
+              cellVal,
+              rIdx === 0 && b.hasHeader ? `عنوان ${cIdx + 1}` : '',
+              'cell-ta'
+            );
+            inp.oninput = () => {
+              b.rows[rIdx][cIdx] = inp.value;
+              autoGrowTextarea(inp);
+            };
             td.appendChild(inp);
             tr.appendChild(td);
           });
@@ -1136,6 +1343,7 @@
         const ta = document.createElement('textarea');
         ta.className = 'textarea';
         ta.rows = b.type === 'passage' ? 4 : 2;
+        ta.setAttribute('enterkeyhint', 'enter');
         ta.value = b.text || '';
         ta.placeholder = b.type === 'passage' ? 'اكتب نص القطعة الخارجية هنا...' : 'قال تعالى: ﴿ ... ﴾';
         ta.onfocus = () => { state.lastFocusedInput = ta; };
@@ -1147,20 +1355,21 @@
         (b.lines || []).forEach((ln, lIdx) => {
           const row = document.createElement('div');
           row.className = 'poetry-row';
-          row.innerHTML = `
-            <input type="text" class="input" placeholder="صدر البيت" value="${esc(ln.sadr || '')}" />
-            <input type="text" class="input" placeholder="عجز البيت" value="${esc(ln.ajuz || '')}" />
-            <button type="button" class="q-ctrl-btn danger">✕</button>
-          `;
-          const inps = row.querySelectorAll('input');
-          inps[0].onfocus = () => { state.lastFocusedInput = inps[0]; };
-          inps[1].onfocus = () => { state.lastFocusedInput = inps[1]; };
-          inps[0].oninput = () => { ln.sadr = inps[0].value; };
-          inps[1].oninput = () => { ln.ajuz = inps[1].value; };
-          row.querySelector('button').onclick = () => {
+          const ta1 = createAutoGrowTa(ln.sadr || '', 'صدر البيت');
+          const ta2 = createAutoGrowTa(ln.ajuz || '', 'عجز البيت');
+          ta1.oninput = () => { ln.sadr = ta1.value; autoGrowTextarea(ta1); };
+          ta2.oninput = () => { ln.ajuz = ta2.value; autoGrowTextarea(ta2); };
+          const dBtn = document.createElement('button');
+          dBtn.type = 'button';
+          dBtn.className = 'q-ctrl-btn danger';
+          dBtn.textContent = '✕';
+          dBtn.onclick = () => {
             b.lines.splice(lIdx, 1);
             renderModalBlocks();
           };
+          row.appendChild(ta1);
+          row.appendChild(ta2);
+          row.appendChild(dBtn);
           listDiv.appendChild(row);
         });
         body.appendChild(listDiv);
@@ -1192,20 +1401,21 @@
         (b.pairs || []).forEach((pr, pIdx) => {
           const row = document.createElement('div');
           row.className = 'poetry-row';
-          row.innerHTML = `
-            <input type="text" class="input" placeholder="عنصر ${pIdx + 1} (أ)" value="${esc(pr.a || '')}" />
-            <input type="text" class="input" placeholder="مقابل ${pIdx + 1} (ب)" value="${esc(pr.b || '')}" />
-            <button type="button" class="q-ctrl-btn danger">✕</button>
-          `;
-          const inps = row.querySelectorAll('input');
-          inps[0].onfocus = () => { state.lastFocusedInput = inps[0]; };
-          inps[1].onfocus = () => { state.lastFocusedInput = inps[1]; };
-          inps[0].oninput = () => { pr.a = inps[0].value; };
-          inps[1].oninput = () => { pr.b = inps[1].value; };
-          row.querySelector('button').onclick = () => {
+          const taA = createAutoGrowTa(pr.a || '', `عنصر ${pIdx + 1} (أ)`);
+          const taB = createAutoGrowTa(pr.b || '', `مقابل ${pIdx + 1} (ب)`);
+          taA.oninput = () => { pr.a = taA.value; autoGrowTextarea(taA); };
+          taB.oninput = () => { pr.b = taB.value; autoGrowTextarea(taB); };
+          const dBtn = document.createElement('button');
+          dBtn.type = 'button';
+          dBtn.className = 'q-ctrl-btn danger';
+          dBtn.textContent = '✕';
+          dBtn.onclick = () => {
             b.pairs.splice(pIdx, 1);
             renderModalBlocks();
           };
+          row.appendChild(taA);
+          row.appendChild(taB);
+          row.appendChild(dBtn);
           listDiv.appendChild(row);
         });
         body.appendChild(listDiv);
@@ -1224,6 +1434,7 @@
       card.appendChild(body);
       wrap.appendChild(card);
     });
+    refreshAutoGrowTextareas(wrap);
   }
 
   // ==================== نافذة إضافة/تعديل سؤال ====================
@@ -1269,13 +1480,16 @@
     const container = $('qDynamicContainer');
     container.innerHTML = '';
 
-    if (type === 'essay') return;
+    if (type === 'essay') {
+      state.modalDynItems = [];
+      return;
+    }
 
     if (type === 'quran') {
       container.innerHTML = `
         <div class="form-group full">
           <label class="field-label">نص الآية القرآنية أو الحديث الشريف</label>
-          <textarea id="qQuranText" class="textarea" rows="2" placeholder="قال تعالى: ﴿ ... ﴾">${esc(data.quranText || '')}</textarea>
+          <textarea id="qQuranText" class="textarea" rows="2" enterkeyhint="enter" placeholder="قال تعالى: ﴿ ... ﴾">${esc(data.quranText || '')}</textarea>
         </div>
       `;
     }
@@ -1284,7 +1498,7 @@
       container.innerHTML = `
         <div class="form-group full">
           <label class="field-label">نص القطعة الخارجية (Reading Passage)</label>
-          <textarea id="qPassageText" class="textarea" rows="4" placeholder="اكتب أو الصق نص القطعة هنا...">${esc(data.passageText || '')}</textarea>
+          <textarea id="qPassageText" class="textarea" rows="4" enterkeyhint="enter" placeholder="اكتب أو الصق نص القطعة هنا...">${esc(data.passageText || '')}</textarea>
         </div>
       `;
     }
@@ -1305,13 +1519,21 @@
       const addPoetryRow = (sadr = '', ajuz = '') => {
         const row = document.createElement('div');
         row.className = 'poetry-row';
-        row.innerHTML = `
-          <input type="text" class="input poetry-sadr" placeholder="صدر البيت" value="${esc(sadr)}" />
-          <input type="text" class="input poetry-ajuz" placeholder="عجز البيت" value="${esc(ajuz)}" />
-          <button type="button" class="q-ctrl-btn danger">✕</button>
-        `;
-        row.querySelector('button').onclick = () => row.remove();
+        const taSadr = createAutoGrowTa(sadr, 'صدر البيت', 'poetry-sadr');
+        const taAjuz = createAutoGrowTa(ajuz, 'عجز البيت', 'poetry-ajuz');
+        taSadr.oninput = () => autoGrowTextarea(taSadr);
+        taAjuz.oninput = () => autoGrowTextarea(taAjuz);
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'q-ctrl-btn danger';
+        delBtn.textContent = '✕';
+        delBtn.onclick = () => row.remove();
+        row.appendChild(taSadr);
+        row.appendChild(taAjuz);
+        row.appendChild(delBtn);
         $('poetryLinesWrap').appendChild(row);
+        autoGrowTextarea(taSadr);
+        autoGrowTextarea(taAjuz);
       };
 
       lines.forEach((l) => addPoetryRow(l.sadr, l.ajuz));
@@ -1331,38 +1553,54 @@
     const itemsWrap = document.createElement('div');
     itemsWrap.innerHTML = `
       <label class="field-label" style="margin-top:6px; display:block;">${listTitleMap[type] || 'الفقرات'}</label>
-      <div id="dynItemsList" style="display:flex; flex-direction:column; gap:6px; margin:6px 0;"></div>
+      <div id="dynItemsList" style="display:flex; flex-direction:column; gap:8px; margin:6px 0;"></div>
       <button type="button" id="btnAddDynItem" class="btn-outline-sm">+ إضافة فقرة / فرع</button>
     `;
     container.appendChild(itemsWrap);
 
-    const addItemRow = (val = '') => {
-      const idx = $('dynItemsList').children.length + 1;
-      const row = document.createElement('div');
-      row.className = 'dyn-row';
-      row.innerHTML = `
-        <span class="dyn-label">${idx}</span>
-        <input type="text" class="input dyn-item-input" placeholder="اكتب نص الفقرة هنا..." value="${esc(val)}" />
-        <button type="button" class="q-ctrl-btn danger">✕</button>
-      `;
-      const inp = row.querySelector('input');
-      inp.onfocus = () => { state.lastFocusedInput = inp; };
-      row.querySelector('button').onclick = () => {
-        row.remove();
-        [...$('dynItemsList').children].forEach((r, i) => {
-          r.querySelector('.dyn-label').textContent = i + 1;
+    state.modalDynItems = (data.items && data.items.length)
+      ? data.items.map(itemToObj)
+      : [itemToObj(''), itemToObj('')];
+
+    const useBranchLabels = !['mcq', 'tf', 'fill'].includes(type);
+    const isLTRNow = (getCurrentExam() && getCurrentExam().dir === 'ltr');
+    const branchLettersNow = isLTRNow
+      ? window.ExamTemplates.englishBranchLetters
+      : window.ExamTemplates.arabicBranchLetters;
+
+    const renderDynItemsList = () => {
+      const listWrap = $('dynItemsList');
+      if (!listWrap) return;
+      listWrap.innerHTML = '';
+      state.modalDynItems.forEach((itemObj, idx) => {
+        const lbl = useBranchLabels ? (branchLettersNow[idx] || `${idx + 1}`) : `${idx + 1}`;
+        const card = buildEditableItemCard({
+          label: lbl,
+          itemObj,
+          placeholder: 'اكتب نص الفقرة هنا... (يمكنك النزول لسطر جديد ↵)',
+          allowSubOptions: true,
+          extraTaClass: 'dyn-item-input',
+          onDelete: () => {
+            state.modalDynItems.splice(idx, 1);
+            renderDynItemsList();
+          },
+          onRerender: () => renderDynItemsList()
         });
-      };
-      $('dynItemsList').appendChild(row);
+        listWrap.appendChild(card);
+      });
+      refreshAutoGrowTextareas(listWrap);
     };
 
-    const initialItems = (data.items && data.items.length) ? data.items : ['', ''];
-    initialItems.forEach((it) => addItemRow(it));
-    $('btnAddDynItem').onclick = () => addItemRow('');
+    renderDynItemsList();
+    $('btnAddDynItem').onclick = () => {
+      state.modalDynItems.push(itemToObj(''));
+      renderDynItemsList();
+    };
 
-    container.querySelectorAll('textarea, input[type="text"]').forEach((el) => {
+    container.querySelectorAll('#qQuranText, #qPassageText').forEach((el) => {
       el.onfocus = () => { state.lastFocusedInput = el; };
     });
+    refreshAutoGrowTextareas(container);
   }
 
   function openQuestionModal(existing = null) {
@@ -1397,6 +1635,7 @@
 
     renderDynamicQuestionFields(type, existing || {});
     $('questionModal').classList.remove('hidden');
+    refreshAutoGrowTextareas($('questionModal'));
   }
 
   function updateModalImagePreview() {
@@ -1422,8 +1661,8 @@
     const text = $('qText').value.trim();
     const marks = Number($('qMarks').value) || 0;
 
-    const items = [...document.querySelectorAll('.dyn-item-input')]
-      .map((i) => i.value.trim())
+    const items = (state.modalDynItems || [])
+      .map(compactItemForSave)
       .filter(Boolean);
 
     const poetryLines = [...document.querySelectorAll('.poetry-row')]
@@ -1436,13 +1675,21 @@
 
     const quranText = $('qQuranText') ? $('qQuranText').value.trim() : '';
     const passageText = $('qPassageText') ? $('qPassageText').value.trim() : '';
-    const blocks = JSON.parse(JSON.stringify(state.modalBlocks || []));
+    const blocks = JSON.parse(JSON.stringify(state.modalBlocks || [])).map((b) => {
+      if (b && (b.type === 'points' || b.type === 'branches' || b.type === 'mcq') && Array.isArray(b.items)) {
+        b.items = b.items.map(compactItemForSave).filter(Boolean);
+      }
+      return b;
+    });
 
     const hasBlockContent = blocks.some((b) => {
       if (!b) return false;
       if (b.type === 'lines') return true;
       if (b.text && String(b.text).trim()) return true;
-      if (Array.isArray(b.items) && b.items.some((it) => String(it || '').trim())) return true;
+      if (Array.isArray(b.items) && b.items.some((it) => {
+        const o = itemToObj(it);
+        return o.text.trim() || o.subOptions.some((s) => s.trim());
+      })) return true;
       if (Array.isArray(b.lines) && b.lines.some((l) => (l.sadr && l.sadr.trim()) || (l.ajuz && l.ajuz.trim()))) return true;
       if (Array.isArray(b.pairs) && b.pairs.some((p) => (p.a && p.a.trim()) || (p.b && p.b.trim()))) return true;
       if (Array.isArray(b.rows) && b.rows.some((r) => Array.isArray(r) && r.some((c) => String(c || '').trim()))) return true;
