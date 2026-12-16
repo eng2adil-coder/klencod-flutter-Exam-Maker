@@ -17,7 +17,8 @@ window.ExamTemplates = {
     fill: 'أكمل الفراغات',
     poetry: 'أبيات شعرية',
     quran: 'آية قرآنية / حديث',
-    passage: 'قطعة خارجية'
+    passage: 'قطعة خارجية',
+    section: 'عنوان قسم'
   },
 
   arabicBranchLetters: ['أ', 'ب', 'ج', 'د', 'هـ', 'و'],

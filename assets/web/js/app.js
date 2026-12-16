@@ -11,6 +11,8 @@
     sortDesc: true,
     zoomMode: 'fit', // fit | number (0.35 .. 1.4)
     editingQuestionId: null,
+    editingSectionId: null,
+    secResetNumbering: false,
     modalQuestionImage: '',
     modalBlocks: [],
     activeSymbolCat: 'math',
@@ -256,6 +258,101 @@
     target.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  function applyUnderlineToActiveInput() {
+    const target = state.lastFocusedInput && document.body.contains(state.lastFocusedInput)
+      ? state.lastFocusedInput
+      : $('qText');
+    if (!target || typeof target.value !== 'string') return;
+
+    const val = target.value;
+    let start = typeof target.selectionStart === 'number' ? target.selectionStart : val.length;
+    let end = typeof target.selectionEnd === 'number' ? target.selectionEnd : val.length;
+
+    // 1. إذا كان هناك نص مظلّل
+    if (start !== end) {
+      const selected = val.slice(start, end);
+      const trimmed = selected.trim();
+      const leadSpaces = selected.slice(0, selected.indexOf(trimmed));
+      const trailSpaces = selected.slice(selected.indexOf(trimmed) + trimmed.length);
+
+      // تبديل: إزالة الخط إذا كان مضافاً مسبقاً
+      const wrappedMatch = trimmed.match(/^\[u:([^\[\]]+)\]$/);
+      if (wrappedMatch) {
+        const unwrapped = leadSpaces + wrappedMatch[1] + trailSpaces;
+        target.value = val.slice(0, start) + unwrapped + val.slice(end);
+        target.focus();
+        target.setSelectionRange(start, start + unwrapped.length);
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        showToast('تمت إزالة الخط من تحت الكلمة');
+        return;
+      }
+
+      if (trimmed) {
+        const wrapped = `${leadSpaces}[u:${trimmed}]${trailSpaces}`;
+        target.value = val.slice(0, start) + wrapped + val.slice(end);
+        target.focus();
+        target.setSelectionRange(start + wrapped.length, start + wrapped.length);
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        showToast('تم وضع خط تحت الكلمة المحددة');
+        return;
+      }
+    }
+
+    // 2. التحقق إذا كان المؤشر داخل [u:...] لإزالة الخط عند الضغط مرة ثانية
+    const tagRegex = /\[u:([^\[\]]+)\]/g;
+    let m;
+    while ((m = tagRegex.exec(val)) !== null) {
+      const tStart = m.index;
+      const tEnd = m.index + m[0].length;
+      if (start >= tStart && start <= tEnd) {
+        target.value = val.slice(0, tStart) + m[1] + val.slice(tEnd);
+        target.focus();
+        target.setSelectionRange(tStart + m[1].length, tStart + m[1].length);
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        showToast('تمت إزالة الخط من تحت الكلمة');
+        return;
+      }
+    }
+
+    // 3. إذا لم يُظلّل المستخدم نصاً: اكتشاف الكلمة عند المؤشر أو قبله مباشرة (مريح جداً للموبايل)
+    const isBoundary = (ch) => !ch || /[\s\[\](){}:؛،.؟!«»﴿﴾"']/.test(ch);
+    let wStart = start;
+    let wEnd = start;
+
+    if (isBoundary(val[wStart]) && wStart > 0 && isBoundary(val[wStart - 1])) {
+      while (wStart > 0 && isBoundary(val[wStart - 1])) {
+        wStart--;
+      }
+      wEnd = wStart;
+    }
+
+    while (wStart > 0 && !isBoundary(val[wStart - 1])) {
+      wStart--;
+    }
+    while (wEnd < val.length && !isBoundary(val[wEnd])) {
+      wEnd++;
+    }
+
+    if (wStart < wEnd) {
+      const word = val.slice(wStart, wEnd);
+      const wrapped = `[u:${word}]`;
+      target.value = val.slice(0, wStart) + wrapped + val.slice(wEnd);
+      target.focus();
+      target.setSelectionRange(wStart + wrapped.length, wStart + wrapped.length);
+      target.dispatchEvent(new Event('input', { bubbles: true }));
+      showToast(`تم وضع خط تحت: ${word}`);
+      return;
+    }
+
+    // 4. إذا كان الحقل فارغاً: إدراج قالب وتحديد الكلمة للكتابة الفورية
+    const placeholderWord = 'الكلمة';
+    const template = `[u:${placeholderWord}]`;
+    target.value = val.slice(0, start) + template + val.slice(end);
+    target.focus();
+    target.setSelectionRange(start + 3, start + 3 + placeholderWord.length);
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
   function getCurrentExam() {
     let ex = state.exams.find((e) => e.id === state.currentExamId);
     if (!ex && state.exams.length) {
@@ -406,7 +503,7 @@
 
     container.innerHTML = list.map((ex) => {
       const total = window.ExamRenderer.calcTotalMarks(ex);
-      const qCount = (ex.questions || []).length;
+      const qCount = (ex.questions || []).filter((q) => q && q.type !== 'section').length;
       return `
         <article class="exam-card">
           <div class="exam-card-head">
@@ -481,7 +578,7 @@
     const exam = getCurrentExam();
     if (!exam) return;
 
-    $('editorQuestionsCount').textContent = (exam.questions || []).length;
+    $('editorQuestionsCount').textContent = (exam.questions || []).filter((q) => q && q.type !== 'section').length;
     setEditorTab(state.editorTab);
 
     // شبكة المواد
@@ -628,25 +725,58 @@
     const exam = getCurrentExam();
     if (!exam) return;
     const qs = exam.questions || [];
-    $('editorQuestionsCount').textContent = qs.length;
-    $('summaryQCount').textContent = qs.length;
+    const realQCount = qs.filter((q) => q && q.type !== 'section').length;
+    $('editorQuestionsCount').textContent = realQCount;
+    $('summaryQCount').textContent = realQCount;
     $('summaryTotalMarks').textContent = `${window.ExamRenderer.calcTotalMarks(exam)} درجة`;
 
     const listEl = $('questionsList');
     if (!qs.length) {
-      listEl.innerHTML = `<div class="empty-state">لا توجد أسئلة بعد في هذا الامتحان.<br/>اضغط <strong>+ إضافة سؤال جديد</strong> لإضافة أول سؤال.</div>`;
+      listEl.innerHTML = `<div class="empty-state">لا توجد أسئلة بعد في هذا الامتحان.<br/>اضغط <strong>+ إضافة سؤال جديد</strong> أو <strong>+ إضافة قسم</strong> للبدء.</div>`;
       return;
     }
 
+    const qNums = window.ExamRenderer.computeQuestionNumbers(qs);
+
     listEl.innerHTML = qs.map((q, idx) => {
+      if (q && q.type === 'section') {
+        const modeTxt = q.resetNumbering
+          ? (exam.dir === 'ltr' ? '🔄 يبدأ من Q1' : '🔄 تصفير الترقيم (س1)')
+          : '🔢 استمرار بالتسلسل';
+        return `
+          <div class="q-item-card section-item-card">
+            <div class="q-item-top">
+              <div class="q-badges">
+                <span class="q-sec-badge">📑 قسم</span>
+                ${Number(q.marks) > 0 ? `<span class="q-marks-badge">${q.marks} درجة</span>` : ''}
+                <span class="q-sec-num-mode">${modeTxt}</span>
+              </div>
+              <div class="q-controls">
+                <button type="button" class="q-ctrl-btn" data-qact="up" data-idx="${idx}" title="أعلى">↑</button>
+                <button type="button" class="q-ctrl-btn" data-qact="down" data-idx="${idx}" title="أسفل">↓</button>
+                <button type="button" class="q-ctrl-btn" data-qact="edit" data-idx="${idx}" title="تعديل">✎</button>
+                <button type="button" class="q-ctrl-btn danger" data-qact="del" data-idx="${idx}" title="حذف">🗑</button>
+              </div>
+            </div>
+            <div class="q-item-text" style="font-weight:800; color:var(--primary);">${esc(q.title || '')}</div>
+          </div>
+        `;
+      }
+
+      const qNum = qNums[idx] || (idx + 1);
       const typeLabel = window.ExamTemplates.questionTypeLabels[q.type] || q.type;
       const subCount = (q.items || []).length || (q.poetryLines || []).length;
       const blocksCount = Array.isArray(q.blocks) ? q.blocks.length : 0;
+      const hasMainText = Boolean((q.text || '').trim());
+      const previewTextHtml = hasMainText
+        ? window.ExamSymbols.formatRichText(q.text)
+        : `<span class="muted" style="font-style:italic; font-size:12.5px;">(بدون نص رئيسي — يبدأ بالفروع / النقاط مباشرة)</span>`;
+
       return `
         <div class="q-item-card">
           <div class="q-item-top">
             <div class="q-badges">
-              <span class="q-num-badge">${exam.dir === 'ltr' ? 'Q' + (idx + 1) : 'س' + (idx + 1)}</span>
+              <span class="q-num-badge">${exam.dir === 'ltr' ? 'Q' + qNum : 'س' + qNum}</span>
               <span class="q-type-badge">${esc(typeLabel)}</span>
               <span class="q-marks-badge">${q.marks || 0} درجة</span>
               ${blocksCount ? `<span class="q-type-badge">🧩 ${blocksCount} أداة</span>` : ''}
@@ -658,7 +788,7 @@
               <button type="button" class="q-ctrl-btn danger" data-qact="del" data-idx="${idx}" title="حذف">🗑</button>
             </div>
           </div>
-          <div class="q-item-text">${window.ExamSymbols.formatRichText(q.text || '')}</div>
+          <div class="q-item-text">${previewTextHtml}</div>
           <div class="q-item-sub">
             ${subCount ? `يحتوي على ${subCount} فقرات/فروع` : (blocksCount ? `يحتوي على ${blocksCount} عناصر مضافة` : 'سؤال مباشر')}
             ${q.image ? ' • 🖼 مرفق صورة' : ''}
@@ -671,6 +801,8 @@
       btn.onclick = () => {
         const idx = Number(btn.dataset.idx);
         const act = btn.dataset.qact;
+        const targetItem = qs[idx];
+        const isSection = targetItem && targetItem.type === 'section';
         if (act === 'up' && idx > 0) {
           [qs[idx - 1], qs[idx]] = [qs[idx], qs[idx - 1]];
           persistExams();
@@ -680,13 +812,14 @@
           persistExams();
           renderQuestionsList();
         } else if (act === 'edit') {
-          openQuestionModal(qs[idx]);
+          if (isSection) openSectionModal(targetItem);
+          else openQuestionModal(targetItem);
         } else if (act === 'del') {
-          showConfirm('هل تريد حذف هذا السؤال؟', () => {
+          showConfirm(isSection ? 'هل تريد حذف عنوان هذا القسم؟' : 'هل تريد حذف هذا السؤال؟', () => {
             qs.splice(idx, 1);
             persistExams();
             renderQuestionsList();
-            showToast('تم حذف السؤال');
+            showToast(isSection ? 'تم حذف القسم' : 'تم حذف السؤال');
           });
         }
       };
@@ -1104,6 +1237,10 @@
     wrap.querySelectorAll('.sym-btn').forEach((btn) => {
       btn.onclick = () => {
         const ins = btn.dataset.ins || '';
+        if (ins === '[u:]') {
+          applyUnderlineToActiveInput();
+          return;
+        }
         if (ins.startsWith('[frac:')) {
           openEquationModal({ mode: 'cursor', blockType: 'equation', initialTab: 'fraction' });
           return;
@@ -1285,12 +1422,6 @@
     const text = $('qText').value.trim();
     const marks = Number($('qMarks').value) || 0;
 
-    if (!text) {
-      showToast('يرجى كتابة نص السؤال أولاً');
-      $('qText').focus();
-      return;
-    }
-
     const items = [...document.querySelectorAll('.dyn-item-input')]
       .map((i) => i.value.trim())
       .filter(Boolean);
@@ -1303,6 +1434,28 @@
       }))
       .filter((l) => l.sadr || l.ajuz);
 
+    const quranText = $('qQuranText') ? $('qQuranText').value.trim() : '';
+    const passageText = $('qPassageText') ? $('qPassageText').value.trim() : '';
+    const blocks = JSON.parse(JSON.stringify(state.modalBlocks || []));
+
+    const hasBlockContent = blocks.some((b) => {
+      if (!b) return false;
+      if (b.type === 'lines') return true;
+      if (b.text && String(b.text).trim()) return true;
+      if (Array.isArray(b.items) && b.items.some((it) => String(it || '').trim())) return true;
+      if (Array.isArray(b.lines) && b.lines.some((l) => (l.sadr && l.sadr.trim()) || (l.ajuz && l.ajuz.trim()))) return true;
+      if (Array.isArray(b.pairs) && b.pairs.some((p) => (p.a && p.a.trim()) || (p.b && p.b.trim()))) return true;
+      if (Array.isArray(b.rows) && b.rows.some((r) => Array.isArray(r) && r.some((c) => String(c || '').trim()))) return true;
+      if (b.src || b.svgDataUrl) return true;
+      return false;
+    });
+
+    if (!text && !items.length && !poetryLines.length && !quranText && !passageText && !state.modalQuestionImage && !hasBlockContent) {
+      showToast('يرجى كتابة نص السؤال أو إضافة فروع أو نقاط أو أداة واحدة على الأقل');
+      $('qText').focus();
+      return;
+    }
+
     const qObj = {
       id: state.editingQuestionId || uid('q'),
       type,
@@ -1310,11 +1463,11 @@
       text,
       items,
       poetryLines,
-      quranText: $('qQuranText') ? $('qQuranText').value.trim() : '',
-      passageText: $('qPassageText') ? $('qPassageText').value.trim() : '',
+      quranText,
+      passageText,
       image: state.modalQuestionImage,
       imageSize: $('qImageSize').value,
-      blocks: JSON.parse(JSON.stringify(state.modalBlocks || []))
+      blocks
     };
 
     if (state.editingQuestionId) {
@@ -1329,6 +1482,68 @@
     closeQuestionModal();
     renderQuestionsList();
     showToast(state.editingQuestionId ? 'تم تحديث السؤال' : 'تمت إضافة السؤال');
+  }
+
+  // ==================== إدارة عناوين الأقسام (قواعد، أدب، إملاء، تعبير...) ====================
+  function setSectionResetMode(resetFlag) {
+    state.secResetNumbering = !!resetFlag;
+    document.querySelectorAll('#secNumberingControl [data-sec-reset]').forEach((b) => {
+      b.classList.toggle('active', (b.dataset.secReset === 'true') === state.secResetNumbering);
+    });
+  }
+
+  function openSectionModal(existing = null) {
+    state.editingSectionId = existing ? existing.id : null;
+    $('sectionModalTitle').textContent = existing ? 'تعديل القسم' : 'إضافة قسم جديد';
+    $('secTitle').value = existing ? (existing.title || '') : '';
+    $('secMarks').value = (existing && Number(existing.marks) > 0) ? existing.marks : '';
+    setSectionResetMode(existing ? !!existing.resetNumbering : false);
+
+    const curTitle = $('secTitle').value.trim();
+    document.querySelectorAll('.section-preset-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.secPreset === curTitle);
+    });
+
+    $('sectionModal').classList.remove('hidden');
+    setTimeout(() => { if ($('secTitle')) $('secTitle').focus(); }, 60);
+  }
+
+  function closeSectionModal() {
+    $('sectionModal').classList.add('hidden');
+  }
+
+  function saveSectionFromModal() {
+    const exam = getCurrentExam();
+    if (!exam) return;
+    const title = ($('secTitle').value || '').trim();
+    const marksVal = $('secMarks').value === '' ? 0 : (Number($('secMarks').value) || 0);
+
+    if (!title) {
+      showToast('يرجى كتابة اسم القسم أو اختياره من القائمة الجاهزة');
+      $('secTitle').focus();
+      return;
+    }
+
+    const secObj = {
+      id: state.editingSectionId || uid('sec'),
+      type: 'section',
+      title,
+      marks: marksVal > 0 ? marksVal : 0,
+      resetNumbering: !!state.secResetNumbering
+    };
+
+    if (state.editingSectionId) {
+      const idx = exam.questions.findIndex((q) => q.id === state.editingSectionId);
+      if (idx !== -1) exam.questions[idx] = secObj;
+    } else {
+      exam.questions.push(secObj);
+    }
+
+    exam.updatedAt = new Date().toISOString().slice(0, 10);
+    persistExams();
+    closeSectionModal();
+    renderQuestionsList();
+    showToast(state.editingSectionId ? 'تم تحديث القسم' : 'تمت إضافة القسم');
   }
 
   // ==================== محرر المعادلات البصري بدون أكواد ====================
@@ -1988,6 +2203,42 @@
     $('btnGoToQuestions').onclick = () => setEditorTab('questions');
     $('btnPreviewFromEditor').onclick = () => navigate('preview');
     $('btnAddQuestion').onclick = () => openQuestionModal(null);
+    if ($('btnAddSection')) {
+      $('btnAddSection').onclick = () => openSectionModal(null);
+    }
+    if ($('btnCloseSectionModal')) {
+      $('btnCloseSectionModal').onclick = closeSectionModal;
+    }
+    if ($('btnCancelSection')) {
+      $('btnCancelSection').onclick = closeSectionModal;
+    }
+    if ($('btnSaveSection')) {
+      $('btnSaveSection').onclick = saveSectionFromModal;
+    }
+    if ($('sectionModal')) {
+      $('sectionModal').onclick = (e) => {
+        if (e.target === $('sectionModal')) closeSectionModal();
+      };
+    }
+    document.querySelectorAll('.section-preset-btn').forEach((btn) => {
+      btn.onclick = () => {
+        $('secTitle').value = btn.dataset.secPreset || '';
+        document.querySelectorAll('.section-preset-btn').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+      };
+    });
+    if ($('secTitle')) {
+      $('secTitle').oninput = () => {
+        const val = $('secTitle').value.trim();
+        document.querySelectorAll('.section-preset-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.secPreset === val);
+        });
+      };
+    }
+    document.querySelectorAll('#secNumberingControl [data-sec-reset]').forEach((btn) => {
+      btn.onclick = () => setSectionResetMode(btn.dataset.secReset === 'true');
+    });
 
     // تعبئة نموذج جاهز حسب المادة المختارة
     $('btnLoadTemplate').onclick = () => {
@@ -2478,6 +2729,9 @@
     };
 
     // ===== محرر المعادلات السريع المطور (v17) =====
+    if ($('btnUnderlineWord')) {
+      $('btnUnderlineWord').onclick = () => applyUnderlineToActiveInput();
+    }
     if ($('btnOpenEqBuilder')) {
       $('btnOpenEqBuilder').onclick = function () {
         openEquationModal({ mode: 'cursor', blockType: 'equation', initialTab: 'fraction' });
@@ -3024,7 +3278,7 @@
 
   // دعم ذكي لزر الرجوع في أندرويد (يغلق النوافذ المنبثقة ثم يعود للرئيسية قبل الخروج)
   window.__handleNativeBack = function () {
-    var modals = ['confirmModal', 'equationModal', 'geometryModal', 'questionModal', 'welcomeModal'];
+    var modals = ['confirmModal', 'equationModal', 'geometryModal', 'sectionModal', 'questionModal', 'welcomeModal'];
     for (var i = 0; i < modals.length; i++) {
       var m = $(modals[i]);
       if (m && !m.classList.contains('hidden')) {

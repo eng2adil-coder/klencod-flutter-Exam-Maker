@@ -394,10 +394,14 @@
             </div>
           </div>
 
-          <div class="questions-top-actions">
-            <button type="button" id="btnAddQuestion" class="btn-primary full-width">
+          <div class="questions-top-actions questions-top-actions-dual">
+            <button type="button" id="btnAddQuestion" class="btn-primary">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
               <span>إضافة سؤال جديد</span>
+            </button>
+            <button type="button" id="btnAddSection" class="btn-secondary">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M18 14v6M15 17h6"/></svg>
+              <span>إضافة قسم</span>
             </button>
           </div>
 
@@ -675,14 +679,15 @@
           <div class="symbol-hint">تلميح: اضغط على <strong>a/b كسر</strong> أو <strong>محرر المعادلات البصري</strong> لإدخال البسط والمقام مباشرة بدون أكواد.</div>
         </div>
 
-        <div class="quick-studio-row">
-          <button type="button" id="btnOpenEqBuilder" class="btn-secondary-sm" style="flex:1;">∑ محرر المعادلات البصري</button>
-          <button type="button" id="btnOpenGeoBuilder" class="btn-secondary-sm" style="flex:1;">📐 استوديو الرسم الهندسي</button>
+        <div class="quick-studio-row" style="flex-wrap:wrap;">
+          <button type="button" id="btnUnderlineWord" class="btn-secondary-sm" style="flex:1;" title="ظلّل الكلمة أو ضع المؤشر عليها ثم اضغط لوضع خط تحتها"><u>U</u> وضع خط تحت كلمة</button>
+          <button type="button" id="btnOpenEqBuilder" class="btn-secondary-sm" style="flex:1;">∑ محرر المعادلات</button>
+          <button type="button" id="btnOpenGeoBuilder" class="btn-secondary-sm" style="flex:1;">📐 رسم هندسي</button>
         </div>
 
         <div class="form-group full" style="margin-top:10px;">
-          <label class="field-label">نص السؤال الرئيسي (رأس السؤال)</label>
-          <textarea id="qText" class="textarea" rows="3" placeholder="اكتب منطوق السؤال هنا..."></textarea>
+          <label class="field-label">نص السؤال الرئيسي (اختياري عند إضافة فروع أو نقاط)</label>
+          <textarea id="qText" class="textarea" rows="3" placeholder="اكتب منطوق السؤال هنا، أو اتركه فارغاً لتبدأ الفروع والنقاط مباشرة..."></textarea>
         </div>
 
         <!-- حاوية ديناميكية للفروع / الخيارات / الأبيات / الآية / القطعة -->
@@ -735,6 +740,53 @@
       <div class="modal-footer">
         <button type="button" id="btnCancelQuestion" class="btn-outline">إلغاء</button>
         <button type="button" id="btnSaveQuestion" class="btn-primary">حفظ السؤال</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة إضافة / تعديل قسم (مثل القواعد، الأدب، الإملاء، التعبير) -->
+  <div id="sectionModal" class="modal hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-sheet section-modal-sheet">
+      <div class="modal-header">
+        <h3 id="sectionModalTitle">إضافة قسم جديد</h3>
+        <button type="button" id="btnCloseSectionModal" class="icon-btn-dark" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group full">
+          <label class="field-label">أقسام جاهزة للغة العربية (اضغط للاختيار السريع)</label>
+          <div class="section-presets-wrap" id="sectionPresetsWrap">
+            <button type="button" class="section-preset-btn" data-sec-preset="قواعد اللغة العربية">قواعد اللغة العربية</button>
+            <button type="button" class="section-preset-btn" data-sec-preset="الأدب والنصوص">الأدب والنصوص</button>
+            <button type="button" class="section-preset-btn" data-sec-preset="الإملاء">الإملاء</button>
+            <button type="button" class="section-preset-btn" data-sec-preset="التعبير (الإنشاء)">التعبير (الإنشاء)</button>
+            <button type="button" class="section-preset-btn" data-sec-preset="الإنشاء">الإنشاء</button>
+            <button type="button" class="section-preset-btn" data-sec-preset="المطالعة والنصوص">المطالعة والنصوص</button>
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-top:10px;">
+          <div class="form-group full">
+            <label class="field-label">اسم القسم</label>
+            <input type="text" id="secTitle" class="input" placeholder="مثال: قواعد اللغة العربية، الأدب والنصوص..." />
+          </div>
+          <div class="form-group full">
+            <label class="field-label">درجة القسم (اختياري — تظهر بجانب اسم القسم فقط)</label>
+            <input type="number" id="secMarks" class="input" min="0" max="200" placeholder="مثال: 40 (اتركه فارغاً للإخفاء)" />
+          </div>
+        </div>
+
+        <div class="form-group full" style="margin-top:12px;">
+          <label class="field-label">ترقيم الأسئلة بعد هذا القسم</label>
+          <div class="segmented-control" id="secNumberingControl" style="margin:6px 0 4px;">
+            <button type="button" class="seg-btn active" data-sec-reset="false">استمرار بالتسلسل (س4، س5...)</button>
+            <button type="button" class="seg-btn" data-sec-reset="true">تصفير الترقيم (البدء من س1)</button>
+          </div>
+          <div class="setting-desc">اختر «استمرار بالتسلسل» ليكمل الترقيم بعد القسم السابق، أو «تصفير الترقيم» ليبدأ هذا القسم من س1 من جديد.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnCancelSection" class="btn-outline">إلغاء</button>
+        <button type="button" id="btnSaveSection" class="btn-primary">حفظ القسم</button>
       </div>
     </div>
   </div>

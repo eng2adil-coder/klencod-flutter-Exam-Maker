@@ -7,7 +7,22 @@ window.ExamRenderer = {
   FRAME_INNER_H: 1020,
 
   calcTotalMarks(exam) {
-    return (exam.questions || []).reduce((sum, q) => sum + (Number(q.marks) || 0), 0);
+    return (exam.questions || []).reduce((sum, q) => {
+      if (q && q.type === 'section') return sum;
+      return sum + (Number(q.marks) || 0);
+    }, 0);
+  },
+
+  computeQuestionNumbers(questions) {
+    let num = 0;
+    return (questions || []).map((q) => {
+      if (q && q.type === 'section') {
+        if (q.resetNumbering) num = 0;
+        return null;
+      }
+      num += 1;
+      return num;
+    });
   },
 
   getDisplaySubject(exam) {
@@ -177,12 +192,22 @@ window.ExamRenderer = {
     }
   },
 
-  renderSingleQuestionHTML(q, idx, exam) {
+  renderSingleQuestionHTML(q, idx, exam, displayNum) {
     const isLTR = exam.dir === 'ltr';
     const labels = this.getLabels(isLTR);
     const fmt = (t) => window.ExamSymbols.formatRichText(t);
     const esc = (t) => window.ExamSymbols.escapeHtml(t);
 
+    if (q && q.type === 'section') {
+      const secMarks = Number(q.marks) > 0 ? ` : (${q.marks} ${labels.markUnit})` : '';
+      return `
+        <div class="paper-q paper-section-header" data-qidx="${idx}" data-is-section="1">
+          <div class="paper-section-title">${esc(q.title || '')}${secMarks ? `<span class="paper-section-marks">${secMarks}</span>` : ''}</div>
+        </div>
+      `;
+    }
+
+    const qNumber = (typeof displayNum === 'number' && displayNum > 0) ? displayNum : (idx + 1);
     const marksLabel = Number(q.marks) > 0 ? `(${q.marks} ${labels.markUnit})` : '';
     const cleanTitle = this.cleanQuestionTitle(q.text, isLTR);
     let bodyHtml = '';
@@ -244,12 +269,13 @@ window.ExamRenderer = {
       bodyHtml += `<div class="paper-q-img-wrap"><img src="${q.image}" style="width:${pct}%;max-width:100%;height:auto;" alt="شكل توضيحي" />${cap}</div>`;
     }
 
+    const hasTitle = Boolean(cleanTitle);
     return `
-      <div class="paper-q" data-qidx="${idx}">
+      <div class="paper-q ${hasTitle ? '' : 'paper-q-no-title'}" data-qidx="${idx}">
         <div class="paper-q-head">
           <div class="paper-q-title">
-            <span class="paper-q-num">${labels.qPrefix(idx)}</span>
-            <span>${fmt(cleanTitle)}</span>
+            <span class="paper-q-num">${labels.qPrefix(qNumber - 1)}</span>
+            ${hasTitle ? `<span>${fmt(cleanTitle)}</span>` : ''}
           </div>
           ${marksLabel ? `<div class="paper-q-marks">${marksLabel}</div>` : ''}
         </div>
@@ -368,10 +394,10 @@ window.ExamRenderer = {
     const fontFam = isLTR
       ? "'Times New Roman', Georgia, serif"
       : (chosenFont === 'Amiri'
-        ? "'Amiri', 'Amiri Offline', serif"
+        ? "'Amiri Offline', 'Amiri', serif"
         : (chosenFont === 'Tajawal'
-          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
-          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
+          ? "'Tajawal Offline', 'Tajawal', 'Cairo Offline', 'Cairo', sans-serif"
+          : "'Cairo Offline', 'Cairo', 'Tajawal Offline', 'Tajawal', sans-serif"));
     const baseFontSize = Number(settings.fontSize) || 14;
     const baseGap = Number(settings.questionGap) || 14;
     const fitOne = settings.previewMode === 'fit1';
@@ -379,7 +405,9 @@ window.ExamRenderer = {
     const headerHtml = this.renderHeaderHTML(exam, true);
     const contHeaderHtml = this.renderHeaderHTML(exam, false);
     const footerHtml = this.renderFooterHTML(exam);
-    const qHtmlList = (exam.questions || []).map((q, i) => this.renderSingleQuestionHTML(q, i, exam));
+    const questionsArr = exam.questions || [];
+    const qNums = this.computeQuestionNumbers(questionsArr);
+    const qHtmlList = questionsArr.map((q, i) => this.renderSingleQuestionHTML(q, i, exam, qNums[i]));
 
     // صندوق قياس مخفي بمقاس A4 الدقيق
     let sandbox = document.getElementById('a4MeasureSandbox');
@@ -405,7 +433,7 @@ window.ExamRenderer = {
       `;
       const hHeader = sandbox.querySelector('#mHeader').offsetHeight;
       const hContHeader = sandbox.querySelector('#mContHeader').offsetHeight;
-      const hFooter = sandbox.querySelector('#mFooter').offsetHeight + 18;
+      const hFooter = sandbox.querySelector('#mFooter').offsetHeight + 36;
       const qEls = [...sandbox.querySelectorAll('#mQuestions > .paper-q')];
       const qHeights = qEls.map((el) => el.offsetHeight);
       return { hHeader, hContHeader, hFooter, qHeights };
@@ -413,8 +441,8 @@ window.ExamRenderer = {
 
     let usedFontSize = baseFontSize;
     let usedGap = baseGap;
-    // المساحة المتاحة داخل إطار الصفحة الواحدة (1123px - هوامش 60px - بادينج 36px - مساحة رقم الصفحة 22px)
-    const pageUsableH = borderStyle === 'ornate' ? 985 : 1005;
+    // المساحة المتاحة داخل إطار الصفحة الواحدة مع هامش أمان كافٍ يمنع انقطاع اسم المدرس أو التوقيع عند التصدير
+    const pageUsableH = borderStyle === 'ornate' ? 945 : 968;
 
     let m = measureWith(usedFontSize, usedGap);
 
@@ -422,7 +450,7 @@ window.ExamRenderer = {
       const calcTotalNeeded = (ms, gp) =>
         ms.hHeader + ms.hFooter + ms.qHeights.reduce((a, b) => a + b, 0) + Math.max(0, ms.qHeights.length - 1) * gp;
 
-      while (calcTotalNeeded(m, usedGap) > pageUsableH && usedFontSize > 9.5) {
+      while (calcTotalNeeded(m, usedGap) > pageUsableH && usedFontSize > 8.5) {
         usedFontSize = +(usedFontSize - 0.5).toFixed(1);
         usedGap = Math.max(5, Math.round(usedGap * 0.9));
         m = measureWith(usedFontSize, usedGap);
@@ -451,8 +479,13 @@ window.ExamRenderer = {
         const addH = (current.length > 0 ? usedGap : 0) + qh;
         const isLastQ = i === qHtmlList.length - 1;
         const reserveFooter = isLastQ ? m.hFooter : 0;
+        const isSec = questionsArr[i] && questionsArr[i].type === 'section';
+        const nextIsLast = (i + 1) === qHtmlList.length - 1;
+        const keepWithNextH = (isSec && i + 1 < qHtmlList.length)
+          ? (usedGap + m.qHeights[i + 1] + (nextIsLast ? m.hFooter : 0))
+          : 0;
 
-        if (current.length > 0 && usedH + addH + reserveFooter > pageUsableH) {
+        if (current.length > 0 && usedH + addH + Math.max(reserveFooter, keepWithNextH) > pageUsableH) {
           pages.push({ qIndices: current });
           current = [i];
           isFirst = false;
@@ -486,10 +519,10 @@ window.ExamRenderer = {
     const fontFam = isLTR
       ? "'Times New Roman', Georgia, serif"
       : (chosenFont === 'Amiri'
-        ? "'Amiri', 'Amiri Offline', serif"
+        ? "'Amiri Offline', 'Amiri', serif"
         : (chosenFont === 'Tajawal'
-          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
-          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
+          ? "'Tajawal Offline', 'Tajawal', 'Cairo Offline', 'Cairo', sans-serif"
+          : "'Cairo Offline', 'Cairo', 'Tajawal Offline', 'Tajawal', sans-serif"));
     const esc = (t) => window.ExamSymbols.escapeHtml(t);
     const watermarkHtml = settings.watermark && exam.school
       ? `<div class="paper-watermark">${esc(exam.school)}</div>`
@@ -533,10 +566,10 @@ window.ExamRenderer = {
     const selectedFontFam = isLTR
       ? "'Times New Roman', Georgia, serif"
       : (chosenFont === 'Amiri'
-        ? "'Amiri', 'Amiri Offline', serif"
+        ? "'Amiri Offline', 'Amiri', serif"
         : (chosenFont === 'Tajawal'
-          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
-          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
+          ? "'Tajawal Offline', 'Tajawal', 'Cairo Offline', 'Cairo', sans-serif"
+          : "'Cairo Offline', 'Cairo', 'Tajawal Offline', 'Tajawal', sans-serif"));
     return `<!DOCTYPE html>
 <html lang="${isLTR ? 'en' : 'ar'}" dir="${dirClass}">
 <head>
@@ -550,7 +583,8 @@ window.ExamRenderer = {
 <style>
   @page { size: A4 portrait; margin: 0; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #E5E7EB; font-family: ${selectedFontFam}; }
+  html, body { margin: 0; padding: 0; background: #E5E7EB; font-family: ${selectedFontFam}; line-height: 1.5; }
+  .text-underline { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
   .pages-stack { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px 0; }
   .a4-paper {
     width: 210mm;
@@ -594,7 +628,11 @@ window.ExamRenderer = {
   .student-name-line { flex: 1; border-bottom: 1.5px dotted #4B5563; height: 1em; }
   .paper-note { text-align: center; font-weight: 700; font-size: 0.93em; padding: 4px 10px 6px; margin-bottom: 10px; border-bottom: 1px solid #D1D5DB; }
   .paper-questions { flex: 1; display: flex; flex-direction: column; gap: var(--q-gap); }
+  .paper-section-header { margin-top: 4px; margin-bottom: 2px; padding-bottom: 2px; }
+  .paper-section-title { display: inline-block; font-size: 1.08em; font-weight: 800; color: var(--paper-accent); border-bottom: 2px solid var(--paper-accent); padding: 0 4px 2px; line-height: 1.45; }
+  .paper-section-marks { font-weight: 800; margin-inline-start: 4px; }
   .paper-q-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .paper-q-no-title .paper-q-head { margin-bottom: 1px; }
   .paper-q-title { font-weight: 700; flex: 1; }
   .paper-q-num { color: var(--paper-accent); font-weight: 800; margin-inline-end: 6px; }
   .paper-q-marks { font-weight: 700; font-size: 0.88em; color: var(--paper-accent); white-space: nowrap; }
@@ -634,10 +672,10 @@ window.ExamRenderer = {
   .math-det{display:inline-table;vertical-align:middle;border-collapse:collapse;border-left:1.5px solid currentColor;border-right:1.5px solid currentColor;margin:0 3px;}.math-log,.math-comb,.math-iso{display:inline-flex;align-items:center;vertical-align:middle;}.math-subsup{display:inline-flex;flex-direction:column;line-height:1;font-size:0.72em;margin:0 1px;}.chem-arrow .below{font-size:0.72em;white-space:nowrap;} .math-matrix { display: inline-table; vertical-align: middle; border-left: 1.8px solid currentColor; border-right: 1.8px solid currentColor; border-radius: 4px; margin: 0 4px; direction: ltr; border-collapse: collapse; }
   .chem-arrow { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 5px; line-height: 1; }
   .chem-arrow .above { font-size: 0.75em; margin-bottom: -2px; }
-  .paper-footer { margin-top: auto; padding-top: 10px; border-top: 1.5px solid var(--paper-accent); display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; font-weight: 700; color: var(--paper-accent); }
+  .paper-footer { margin-top: auto; padding-top: 7px; border-top: 1.5px solid var(--paper-accent); display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; font-weight: 700; font-size: 0.93em; color: var(--paper-accent); }
   .paper-footer-wish { text-align: center; align-self: center; }
-  .paper-sig-img { max-height: 54px; object-fit: contain; mix-blend-mode: multiply; margin: 2px 0; }
-  .paper-teacher-block { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; line-height: 1.35; }
+  .paper-sig-img { max-height: 52px; object-fit: contain; mix-blend-mode: multiply; margin: 1px 0; }
+  .paper-teacher-block { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; line-height: 1.28; }
   .paper-teacher-label { font-size: 0.9em; }
   .paper-teacher-name { font-size: 0.98em; font-weight: 800; }
   .paper-page-num { text-align: center; font-size: 0.8em; font-weight: 700; color: #6B7280; margin-top: 4px; }

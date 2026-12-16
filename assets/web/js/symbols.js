@@ -107,6 +107,7 @@ window.ExamSymbols = {
       { label: '²⁻', insert: '²⁻' }
     ],
     arabic: [
+      { label: 'U̲ خط تحت كلمة', insert: '[u:]' },
       { label: '﴿ ﴾', insert: '﴿  ﴾' },
       { label: '« »', insert: '«  »' },
       { label: 'ﷺ', insert: 'ﷺ' },
@@ -354,6 +355,7 @@ window.ExamSymbols = {
 
     html = html.replace(/\^\[([^\]]+)\]/g, '<sup>$1</sup>');
     html = html.replace(/_\[([^\]]+)\]/g, '<sub>$1</sub>');
+    html = html.replace(/\[u:([^\[\]]+)\]/g, '<span class="text-underline">$1</span>');
 
     for (var pass = 0; pass < 4; pass++) {
       html = html.replace(/\[sqrt:([^\[\]]+)\]/g, function (_, body) {

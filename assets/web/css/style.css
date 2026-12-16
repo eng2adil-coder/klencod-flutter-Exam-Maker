@@ -629,6 +629,72 @@ html, body {
   margin-bottom: 12px;
 }
 
+.questions-top-actions-dual {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+}
+
+.questions-top-actions-dual .btn-primary,
+.questions-top-actions-dual .btn-secondary {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.section-item-card {
+  background: linear-gradient(135deg, rgba(59, 73, 223, 0.08), rgba(59, 73, 223, 0.03));
+  border: 1.5px dashed var(--primary);
+}
+
+.q-sec-badge {
+  background: var(--primary);
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 2px 9px;
+  border-radius: 8px;
+}
+
+.q-sec-num-mode {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 8px;
+}
+
+.section-presets-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.section-preset-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.section-preset-btn:hover,
+.section-preset-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #FFFFFF;
+}
+
 .questions-list {
   display: flex;
   flex-direction: column;
@@ -1728,12 +1794,37 @@ body.dark-mode .paper-viewport {
   break-inside: avoid;
 }
 
+.paper-section-header {
+  margin-top: 4px;
+  margin-bottom: 2px;
+  padding-bottom: 2px;
+}
+
+.paper-section-title {
+  display: inline-block;
+  font-size: 1.08em;
+  font-weight: 800;
+  color: var(--paper-accent, #111827);
+  border-bottom: 2px solid var(--paper-accent, #111827);
+  padding: 0 4px 2px;
+  line-height: 1.45;
+}
+
+.paper-section-marks {
+  font-weight: 800;
+  margin-inline-start: 4px;
+}
+
 .paper-q-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
   margin-bottom: 4px;
+}
+
+.paper-q-no-title .paper-q-head {
+  margin-bottom: 1px;
 }
 
 .paper-q-title {
@@ -1986,15 +2077,22 @@ body.dark-mode .paper-viewport {
   margin-bottom: -2px;
 }
 
+.text-underline {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: none;
+}
+
 .paper-footer {
   margin-top: auto;
-  padding-top: 10px;
+  padding-top: 7px;
   border-top: 1.5px solid var(--paper-accent, #111827);
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-weight: 700;
-  font-size: 0.94em;
+  font-size: 0.93em;
   color: var(--paper-accent, #111827);
 }
 
@@ -2003,8 +2101,8 @@ body.dark-mode .paper-viewport {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 2px;
-  line-height: 1.35;
+  gap: 1px;
+  line-height: 1.28;
 }
 
 .paper-teacher-label {
