@@ -394,10 +394,10 @@ window.ExamRenderer = {
     const fontFam = isLTR
       ? "'Times New Roman', Georgia, serif"
       : (chosenFont === 'Amiri'
-        ? "'Amiri Offline', 'Amiri', serif"
+        ? "'Amiri', 'Amiri Offline', serif"
         : (chosenFont === 'Tajawal'
-          ? "'Tajawal Offline', 'Tajawal', 'Cairo Offline', 'Cairo', sans-serif"
-          : "'Cairo Offline', 'Cairo', 'Tajawal Offline', 'Tajawal', sans-serif"));
+          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
+          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
     const baseFontSize = Number(settings.fontSize) || 14;
     const baseGap = Number(settings.questionGap) || 14;
     const fitOne = settings.previewMode === 'fit1';
@@ -519,10 +519,10 @@ window.ExamRenderer = {
     const fontFam = isLTR
       ? "'Times New Roman', Georgia, serif"
       : (chosenFont === 'Amiri'
-        ? "'Amiri Offline', 'Amiri', serif"
+        ? "'Amiri', 'Amiri Offline', serif"
         : (chosenFont === 'Tajawal'
-          ? "'Tajawal Offline', 'Tajawal', 'Cairo Offline', 'Cairo', sans-serif"
-          : "'Cairo Offline', 'Cairo', 'Tajawal Offline', 'Tajawal', sans-serif"));
+          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
+          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
     const esc = (t) => window.ExamSymbols.escapeHtml(t);
     const watermarkHtml = settings.watermark && exam.school
       ? `<div class="paper-watermark">${esc(exam.school)}</div>`
@@ -566,10 +566,10 @@ window.ExamRenderer = {
     const selectedFontFam = isLTR
       ? "'Times New Roman', Georgia, serif"
       : (chosenFont === 'Amiri'
-        ? "'Amiri Offline', 'Amiri', serif"
+        ? "'Amiri', 'Amiri Offline', serif"
         : (chosenFont === 'Tajawal'
-          ? "'Tajawal Offline', 'Tajawal', 'Cairo Offline', 'Cairo', sans-serif"
-          : "'Cairo Offline', 'Cairo', 'Tajawal Offline', 'Tajawal', sans-serif"));
+          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
+          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
     return `<!DOCTYPE html>
 <html lang="${isLTR ? 'en' : 'ar'}" dir="${dirClass}">
 <head>
