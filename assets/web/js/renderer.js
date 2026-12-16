@@ -66,6 +66,7 @@ window.ExamRenderer = {
           qPrefix: (i) => `Q${i + 1} /`,
           markUnit: 'Marks',
           pageOf: (p, n) => `Page ${p} of ${n}`,
+          turnOver: '( Turn Over )',
           listA: 'List A',
           listB: 'List B',
           branches: window.ExamTemplates.englishBranchLetters
@@ -81,6 +82,7 @@ window.ExamRenderer = {
           qPrefix: (i) => `س${i + 1} /`,
           markUnit: 'درجة',
           pageOf: (p, n) => `صفحة ${p} من ${n}`,
+          turnOver: '( اقلب الورقة )',
           listA: 'القائمة (أ)',
           listB: 'القائمة (ب)',
           branches: window.ExamTemplates.arabicBranchLetters
@@ -537,8 +539,8 @@ window.ExamRenderer = {
         ? pg.qIndices.map((qi) => qHtmlList[qi]).join('')
         : (isFirst ? `<div style="text-align:center;color:#9CA3AF;padding:40px;">${isLTR ? 'No questions added yet.' : 'لم تتم إضافة أسئلة بعد.'}</div>` : '');
       const footer = isLast ? this.renderFooterHTML(exam) : '';
-      const pageNumHtml = totalPages > 1
-        ? `<div class="paper-page-num">${labels.pageOf(idx + 1, totalPages)}</div>`
+      const pageNumHtml = (totalPages > 1 && !isLast)
+        ? `<div class="paper-page-num">${labels.turnOver}</div>`
         : '';
 
       return `
@@ -678,7 +680,7 @@ window.ExamRenderer = {
   .paper-teacher-block { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; line-height: 1.28; }
   .paper-teacher-label { font-size: 0.9em; }
   .paper-teacher-name { font-size: 0.98em; font-weight: 800; }
-  .paper-page-num { text-align: center; font-size: 0.8em; font-weight: 700; color: #6B7280; margin-top: 4px; }
+  .paper-page-num { text-align: center; font-size: 0.92em; font-weight: 800; color: var(--paper-accent); margin-top: 6px; padding-top: 4px; }
   @media print {
     html, body {
       background: #fff !important;
