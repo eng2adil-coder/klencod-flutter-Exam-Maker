@@ -187,6 +187,19 @@
                 <input type="text" id="inpExamTitle" class="input" placeholder="أسئلة الامتحان الشهري الأول" />
               </div>
 
+              <div class="form-group full">
+                <label class="field-label">نموذج الأسئلة في الترويسة (اختياري)</label>
+                <div class="variant-picker-row">
+                  <div class="variant-pills">
+                    <button type="button" class="mini-pill" data-exam-variant="">بدون</button>
+                    <button type="button" class="mini-pill" data-exam-variant="A">نموذج (أ)</button>
+                    <button type="button" class="mini-pill" data-exam-variant="B">نموذج (ب)</button>
+                    <button type="button" class="mini-pill" data-exam-variant="C">نموذج (ج)</button>
+                  </div>
+                  <button type="button" id="btnGenerateVariantB" class="btn-secondary-sm" title="إنشاء نسخة جديدة باسم نموذج (ب) مع إعادة ترتيب الأسئلة والنقاط تلقائياً">⚡ توليد نموذج (ب) تلقائياً</button>
+                </div>
+              </div>
+
               <div class="form-group">
                 <label class="field-label">الصف / المرحلة</label>
                 <input type="text" id="inpGrade" class="input" placeholder="الرابع الإعدادي" />
@@ -420,7 +433,8 @@
             <div class="preview-mode-group">
               <span class="toolbar-label">وضع الصفحات:</span>
               <button type="button" class="mini-pill" data-preview-mode="multi">صفحات متعددة A4</button>
-              <button type="button" class="mini-pill" data-preview-mode="fit1">ملاءمة لصفحة واحدة</button>
+              <button type="button" class="mini-pill" data-preview-mode="fit1">صفحة واحدة</button>
+              <button type="button" class="mini-pill" data-preview-mode="twoUp">✂ نسختان في A4</button>
             </div>
             <span id="previewPageBadge" class="page-count-badge">1 صفحة</span>
           </div>
@@ -477,8 +491,9 @@
           <div class="setting-block">
             <div class="setting-title" style="margin-bottom: 8px;">وضع تقسيم صفحات المعاينة والطباعة</div>
             <div class="segmented-control" style="margin: 0;">
-              <button type="button" class="seg-btn" data-set-preview-mode="multi">صفحات متعددة (تلقائي)</button>
-              <button type="button" class="seg-btn" data-set-preview-mode="fit1">ملاءمة في صفحة واحدة</button>
+              <button type="button" class="seg-btn" data-set-preview-mode="multi">صفحات متعددة</button>
+              <button type="button" class="seg-btn" data-set-preview-mode="fit1">صفحة واحدة</button>
+              <button type="button" class="seg-btn" data-set-preview-mode="twoUp">✂ نسختان A4</button>
             </div>
           </div>
 
@@ -680,7 +695,8 @@
         </div>
 
         <div class="quick-studio-row" style="flex-wrap:wrap;">
-          <button type="button" id="btnUnderlineWord" class="btn-secondary-sm" style="flex:1;" title="ظلّل الكلمة أو ضع المؤشر عليها ثم اضغط لوضع خط تحتها"><u>U</u> وضع خط تحت كلمة</button>
+          <button type="button" id="btnUnderlineWord" class="btn-secondary-sm" style="flex:1;" title="ظلّل الكلمة أو ضع المؤشر عليها ثم اضغط لوضع خط تحتها"><u>U</u> خط تحت كلمة</button>
+          <button type="button" id="btnBoldWord" class="btn-secondary-sm" style="flex:1;" title="ظلّل الكلمة أو ضع المؤشر عليها ثم اضغط لتغميقها"><b>B</b> تغميق كلمة</button>
           <button type="button" id="btnOpenEqBuilder" class="btn-secondary-sm" style="flex:1;">∑ محرر المعادلات</button>
           <button type="button" id="btnOpenGeoBuilder" class="btn-secondary-sm" style="flex:1;">📐 رسم هندسي</button>
         </div>

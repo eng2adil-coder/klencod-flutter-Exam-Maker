@@ -948,6 +948,8 @@ html, body {
 .sub-opt-toggle-wrap {
   padding-inline-start: 32px;
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .sub-opt-toggle-btn {
@@ -2019,6 +2021,11 @@ body.dark-mode .paper-viewport {
 .paper-poetry-table td.sep {
   width: 6%;
   color: #6B7280;
+}
+
+.paper-sub-poetry-table {
+  width: 96%;
+  margin: 4px auto;
 }
 
 .paper-quran-box {
@@ -3321,4 +3328,167 @@ body.dark-mode .eq-iraq-title {
 .chem-arrow .arrow-shaft {
   font-size: 1.05em;
   line-height: 0.9;
+}
+
+
+/* ==================== إضافات v10: تغميق، آية ودرجة فرعية، نموذج أ/ب، نسختان A4 ==================== */
+.text-bold-mark {
+  font-weight: 800;
+}
+
+.variant-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.variant-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.item-marks-inp {
+  width: 54px !important;
+  flex-shrink: 0;
+  padding: 6px 4px !important;
+  font-size: 12px !important;
+  text-align: center;
+}
+
+.paper-variant-badge {
+  display: inline-block;
+  font-size: 0.88em;
+  font-weight: 800;
+  color: var(--paper-accent, #111827);
+  border: 1.4px solid var(--paper-accent, #111827);
+  background: #F9FAFB;
+  padding: 1px 11px;
+  border-radius: 999px;
+  margin-top: 2px;
+}
+
+.paper-item-marks {
+  font-weight: 700;
+  font-size: 0.86em;
+  color: var(--paper-accent, #111827);
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-inline-start: 6px;
+}
+
+.paper-sub-quran-box {
+  margin: 4px 4px 5px;
+  padding: 5px 11px;
+  font-size: 1.08em;
+  line-height: 1.75;
+}
+
+/* وضع نسختين على ورقة A4 واحدة مع خط قص */
+.a4-paper.two-up-sheet {
+  padding: 19px 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.two-up-half {
+  height: 529px;
+  overflow: hidden;
+  position: relative;
+}
+
+.two-up-half .a4-inner-style {
+  height: 100%;
+}
+
+.two-up-half .a4-frame {
+  height: 100%;
+  padding: 8px 14px;
+}
+
+.two-up-half .a4-frame.border-ornate {
+  padding: 13px 17px;
+}
+
+.two-up-half .paper-basmala {
+  font-size: 1.04em;
+  margin-bottom: 2px;
+}
+
+.two-up-half .paper-header-grid {
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+  gap: 8px;
+}
+
+.two-up-half .paper-logo {
+  max-height: 36px;
+  max-width: 64px;
+}
+
+.two-up-half .paper-exam-title {
+  font-size: 1.02em;
+  padding: 1px 10px;
+}
+
+.two-up-half .paper-student-name-row {
+  padding: 3px 4px 4px;
+  margin-bottom: 4px;
+}
+
+.two-up-half .paper-note {
+  padding: 2px 8px 4px;
+  margin-bottom: 5px;
+}
+
+.two-up-half .paper-footer {
+  padding-top: 4px;
+}
+
+.two-up-half .paper-sig-img {
+  max-height: 34px;
+}
+
+.paper-cut-line {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.paper-cut-line::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1.5px dashed #6B7280;
+}
+
+.paper-cut-icon {
+  position: relative;
+  z-index: 2;
+  background: #FFFFFF;
+  padding: 0 10px;
+  color: #4B5563;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+@media print {
+  .a4-paper.two-up-sheet {
+    padding: 5mm 7mm !important;
+  }
+  .two-up-half {
+    height: 140mm !important;
+  }
+  .paper-cut-line {
+    height: 7mm !important;
+  }
 }

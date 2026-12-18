@@ -277,24 +277,38 @@
     if (it && typeof it === 'object') {
       return {
         text: String(it.text || ''),
+        marks: String(it.marks || ''),
         subLayout: it.subLayout || 'cols-2',
-        subOptions: Array.isArray(it.subOptions) ? it.subOptions.map((s) => String(s || '')) : []
+        subOptions: Array.isArray(it.subOptions) ? it.subOptions.map((s) => String(s || '')) : [],
+        subPoetry: Array.isArray(it.subPoetry)
+          ? it.subPoetry.map((l) => ({ sadr: String((l && l.sadr) || ''), ajuz: String((l && l.ajuz) || '') }))
+          : [],
+        subQuran: typeof it.subQuran === 'string' ? it.subQuran : null
       };
     }
-    return { text: String(it || ''), subLayout: 'cols-2', subOptions: [] };
+    return { text: String(it || ''), marks: '', subLayout: 'cols-2', subOptions: [], subPoetry: [], subQuran: null };
   }
 
   function compactItemForSave(it) {
     const obj = itemToObj(it);
     const cleanText = obj.text.trim();
+    const cleanMarks = obj.marks.trim();
     const cleanSubs = obj.subOptions.map((s) => s.trim()).filter(Boolean);
-    if (!cleanText && !cleanSubs.length) return null;
-    if (!cleanSubs.length) return cleanText;
-    return {
-      text: cleanText,
-      subLayout: obj.subLayout || 'cols-2',
-      subOptions: cleanSubs
-    };
+    const cleanPoetry = obj.subPoetry
+      .map((l) => ({ sadr: String(l.sadr || '').trim(), ajuz: String(l.ajuz || '').trim() }))
+      .filter((l) => l.sadr || l.ajuz);
+    const cleanQuran = typeof obj.subQuran === 'string' ? obj.subQuran.trim() : '';
+    if (!cleanText && !cleanSubs.length && !cleanPoetry.length && !cleanQuran) return null;
+    if (!cleanSubs.length && !cleanPoetry.length && !cleanQuran && !cleanMarks) return cleanText;
+    const res = { text: cleanText };
+    if (cleanMarks) res.marks = cleanMarks;
+    if (cleanSubs.length) {
+      res.subLayout = obj.subLayout || 'cols-2';
+      res.subOptions = cleanSubs;
+    }
+    if (cleanPoetry.length) res.subPoetry = cleanPoetry;
+    if (cleanQuran) res.subQuran = cleanQuran;
+    return res;
   }
 
   function createAutoGrowTa(value, placeholder, extraClass = '') {
@@ -347,30 +361,189 @@
       if (onDelete) onDelete();
     };
 
+    const marksInp = document.createElement('input');
+    marksInp.type = 'text';
+    marksInp.className = 'input item-marks-inp';
+    marksInp.placeholder = 'درجة';
+    marksInp.title = 'درجة هذا الفرع أو النقطة (اختياري)';
+    marksInp.value = itemObj.marks || '';
+    marksInp.oninput = () => {
+      itemObj.marks = marksInp.value;
+      if (onChange) onChange();
+    };
+
     row.appendChild(lblSpan);
     row.appendChild(ta);
+    row.appendChild(marksInp);
     row.appendChild(delBtn);
     card.appendChild(row);
 
     if (allowSubOptions) {
       if (!Array.isArray(itemObj.subOptions)) itemObj.subOptions = [];
+      if (!Array.isArray(itemObj.subPoetry)) itemObj.subPoetry = [];
+      if (typeof itemObj.subQuran !== 'string') itemObj.subQuran = null;
       if (!itemObj.subLayout) itemObj.subLayout = 'cols-2';
 
-      if (itemObj.subOptions.length === 0) {
+      const hasQuranBox = typeof itemObj.subQuran === 'string';
+      if (!hasQuranBox || itemObj.subPoetry.length === 0 || itemObj.subOptions.length === 0) {
         const toggleWrap = document.createElement('div');
         toggleWrap.className = 'sub-opt-toggle-wrap';
-        const addSubBtn = document.createElement('button');
-        addSubBtn.type = 'button';
-        addSubBtn.className = 'sub-opt-toggle-btn';
-        addSubBtn.textContent = '+ إضافة خيارات داخل هذا العنصر';
-        addSubBtn.onclick = () => {
-          itemObj.subOptions = ['', ''];
+
+        if (!hasQuranBox) {
+          const addQuranBtn = document.createElement('button');
+          addQuranBtn.type = 'button';
+          addQuranBtn.className = 'sub-opt-toggle-btn';
+          addQuranBtn.textContent = '+ إضافة آية / حديث';
+          addQuranBtn.onclick = () => {
+            itemObj.subQuran = '';
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+          toggleWrap.appendChild(addQuranBtn);
+        }
+
+        if (itemObj.subPoetry.length === 0) {
+          const addPoetryBtn = document.createElement('button');
+          addPoetryBtn.type = 'button';
+          addPoetryBtn.className = 'sub-opt-toggle-btn';
+          addPoetryBtn.textContent = '+ إضافة بيت شعري';
+          addPoetryBtn.onclick = () => {
+            itemObj.subPoetry = [{ sadr: '', ajuz: '' }];
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+          toggleWrap.appendChild(addPoetryBtn);
+        }
+
+        if (itemObj.subOptions.length === 0) {
+          const addSubBtn = document.createElement('button');
+          addSubBtn.type = 'button';
+          addSubBtn.className = 'sub-opt-toggle-btn';
+          addSubBtn.textContent = '+ إضافة خيارات';
+          addSubBtn.onclick = () => {
+            itemObj.subOptions = ['', ''];
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+          toggleWrap.appendChild(addSubBtn);
+        }
+
+        card.appendChild(toggleWrap);
+      }
+
+      if (hasQuranBox) {
+        const qBox = document.createElement('div');
+        qBox.className = 'sub-opts-box';
+
+        const qHead = document.createElement('div');
+        qHead.className = 'sub-opts-head';
+        qHead.innerHTML = `
+          <div class="sub-opts-pills">
+            <span class="field-label" style="font-size:11.5px;">﴿﴾ آية قرآنية / حديث شريف:</span>
+            <button type="button" class="mini-pill" data-qwrap="quran" title="إحاطة النص بقوسَي الآية">﴿ ﴾</button>
+            <button type="button" class="mini-pill" data-qwrap="hadith" title="إحاطة النص بعلامتَي تنصيص الحديث">« »</button>
+          </div>
+          <button type="button" class="q-ctrl-btn danger" data-qact-sub="clearQuran" title="إزالة الآية / الحديث">✕</button>
+        `;
+        qHead.querySelector('[data-qact-sub="clearQuran"]').onclick = () => {
+          itemObj.subQuran = null;
           if (onChange) onChange();
           if (onRerender) onRerender();
         };
-        toggleWrap.appendChild(addSubBtn);
-        card.appendChild(toggleWrap);
-      } else {
+        qBox.appendChild(qHead);
+
+        const qTa = createAutoGrowTa(itemObj.subQuran || '', 'اكتب الآية القرآنية أو الحديث الشريف هنا...', 'sub-opt-ta');
+        qTa.oninput = () => {
+          itemObj.subQuran = qTa.value;
+          autoGrowTextarea(qTa);
+          if (onChange) onChange();
+        };
+        qHead.querySelectorAll('[data-qwrap]').forEach((wb) => {
+          wb.onclick = () => {
+            const cur = qTa.value.trim();
+            const isQ = wb.dataset.qwrap === 'quran';
+            const openC = isQ ? '﴿ ' : '« ';
+            const closeC = isQ ? ' ﴾' : ' »';
+            qTa.value = cur ? `${openC}${cur.replace(/^[﴿«\s]+|[﴾»\s]+$/g, '')}${closeC}` : `${openC}${closeC}`;
+            itemObj.subQuran = qTa.value;
+            autoGrowTextarea(qTa);
+            qTa.focus();
+            if (onChange) onChange();
+          };
+        });
+        qBox.appendChild(qTa);
+        card.appendChild(qBox);
+      }
+
+      if (itemObj.subPoetry.length > 0) {
+        const pBox = document.createElement('div');
+        pBox.className = 'sub-opts-box';
+
+        const pHead = document.createElement('div');
+        pHead.className = 'sub-opts-head';
+        pHead.innerHTML = `
+          <span class="field-label" style="font-size:11.5px;">📜 بيت شعري (صدر / عجز):</span>
+          <button type="button" class="q-ctrl-btn danger" data-pact="clearPoetry" title="إزالة الأبيات الشعرية">✕</button>
+        `;
+        pHead.querySelector('[data-pact="clearPoetry"]').onclick = () => {
+          itemObj.subPoetry = [];
+          if (onChange) onChange();
+          if (onRerender) onRerender();
+        };
+        pBox.appendChild(pHead);
+
+        const pList = document.createElement('div');
+        pList.className = 'sub-opts-list';
+        itemObj.subPoetry.forEach((ln, lIdx) => {
+          const pRow = document.createElement('div');
+          pRow.className = 'poetry-row';
+
+          const taSadr = createAutoGrowTa(ln.sadr || '', 'صدر البيت', 'sub-opt-ta');
+          const taAjuz = createAutoGrowTa(ln.ajuz || '', 'عجز البيت', 'sub-opt-ta');
+          taSadr.oninput = () => {
+            ln.sadr = taSadr.value;
+            autoGrowTextarea(taSadr);
+            if (onChange) onChange();
+          };
+          taAjuz.oninput = () => {
+            ln.ajuz = taAjuz.value;
+            autoGrowTextarea(taAjuz);
+            if (onChange) onChange();
+          };
+
+          const pDel = document.createElement('button');
+          pDel.type = 'button';
+          pDel.className = 'q-ctrl-btn danger';
+          pDel.textContent = '✕';
+          pDel.onclick = () => {
+            itemObj.subPoetry.splice(lIdx, 1);
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+
+          pRow.appendChild(taSadr);
+          pRow.appendChild(taAjuz);
+          pRow.appendChild(pDel);
+          pList.appendChild(pRow);
+        });
+        pBox.appendChild(pList);
+
+        const addVerseBtn = document.createElement('button');
+        addVerseBtn.type = 'button';
+        addVerseBtn.className = 'btn-outline-sm';
+        addVerseBtn.style.alignSelf = 'flex-start';
+        addVerseBtn.textContent = '+ إضافة بيت آخر';
+        addVerseBtn.onclick = () => {
+          itemObj.subPoetry.push({ sadr: '', ajuz: '' });
+          if (onChange) onChange();
+          if (onRerender) onRerender();
+        };
+        pBox.appendChild(addVerseBtn);
+
+        card.appendChild(pBox);
+      }
+
+      if (itemObj.subOptions.length > 0) {
         const subBox = document.createElement('div');
         subBox.className = 'sub-opts-box';
 
@@ -459,7 +632,13 @@
     return card;
   }
 
-  function applyUnderlineToActiveInput() {
+  function applyInlineTagToActiveInput(tag) {
+    const isBold = tag === 'b';
+    const prefix = isBold ? '[b:' : '[u:';
+    const msgAddedSel = isBold ? 'تم تغميق النص المحدد' : 'تم وضع خط تحت الكلمة المحددة';
+    const msgRemoved = isBold ? 'تمت إزالة التغميق' : 'تمت إزالة الخط من تحت الكلمة';
+    const msgAddedWord = (w) => (isBold ? `تم تغميق: ${w}` : `تم وضع خط تحت: ${w}`);
+
     const target = state.lastFocusedInput && document.body.contains(state.lastFocusedInput)
       ? state.lastFocusedInput
       : $('qText');
@@ -468,6 +647,8 @@
     const val = target.value;
     let start = typeof target.selectionStart === 'number' ? target.selectionStart : val.length;
     let end = typeof target.selectionEnd === 'number' ? target.selectionEnd : val.length;
+    const tagWrapRe = new RegExp(`^\\[${tag}:(.+)\\]$`);
+    const tagFindRe = new RegExp(`\\[${tag}:([^\\[\\]]+)\\]`, 'g');
 
     // 1. إذا كان هناك نص مظلّل
     if (start !== end) {
@@ -476,33 +657,31 @@
       const leadSpaces = selected.slice(0, selected.indexOf(trimmed));
       const trailSpaces = selected.slice(selected.indexOf(trimmed) + trimmed.length);
 
-      // تبديل: إزالة الخط إذا كان مضافاً مسبقاً
-      const wrappedMatch = trimmed.match(/^\[u:([^\[\]]+)\]$/);
+      const wrappedMatch = trimmed.match(tagWrapRe);
       if (wrappedMatch) {
         const unwrapped = leadSpaces + wrappedMatch[1] + trailSpaces;
         target.value = val.slice(0, start) + unwrapped + val.slice(end);
         target.focus();
         target.setSelectionRange(start, start + unwrapped.length);
         target.dispatchEvent(new Event('input', { bubbles: true }));
-        showToast('تمت إزالة الخط من تحت الكلمة');
+        showToast(msgRemoved);
         return;
       }
 
       if (trimmed) {
-        const wrapped = `${leadSpaces}[u:${trimmed}]${trailSpaces}`;
+        const wrapped = `${leadSpaces}${prefix}${trimmed}]${trailSpaces}`;
         target.value = val.slice(0, start) + wrapped + val.slice(end);
         target.focus();
         target.setSelectionRange(start + wrapped.length, start + wrapped.length);
         target.dispatchEvent(new Event('input', { bubbles: true }));
-        showToast('تم وضع خط تحت الكلمة المحددة');
+        showToast(msgAddedSel);
         return;
       }
     }
 
-    // 2. التحقق إذا كان المؤشر داخل [u:...] لإزالة الخط عند الضغط مرة ثانية
-    const tagRegex = /\[u:([^\[\]]+)\]/g;
+    // 2. التحقق إذا كان المؤشر داخل الوسم لإزالته عند الضغط مرة ثانية
     let m;
-    while ((m = tagRegex.exec(val)) !== null) {
+    while ((m = tagFindRe.exec(val)) !== null) {
       const tStart = m.index;
       const tEnd = m.index + m[0].length;
       if (start >= tStart && start <= tEnd) {
@@ -510,12 +689,12 @@
         target.focus();
         target.setSelectionRange(tStart + m[1].length, tStart + m[1].length);
         target.dispatchEvent(new Event('input', { bubbles: true }));
-        showToast('تمت إزالة الخط من تحت الكلمة');
+        showToast(msgRemoved);
         return;
       }
     }
 
-    // 3. إذا لم يُظلّل المستخدم نصاً: اكتشاف الكلمة عند المؤشر أو قبله مباشرة (مريح جداً للموبايل)
+    // 3. إذا لم يُظلّل المستخدم نصاً: اكتشاف الكلمة عند المؤشر أو قبله مباشرة
     const isBoundary = (ch) => !ch || /[\s\[\](){}:؛،.؟!«»﴿﴾"']/.test(ch);
     let wStart = start;
     let wEnd = start;
@@ -536,22 +715,30 @@
 
     if (wStart < wEnd) {
       const word = val.slice(wStart, wEnd);
-      const wrapped = `[u:${word}]`;
+      const wrapped = `${prefix}${word}]`;
       target.value = val.slice(0, wStart) + wrapped + val.slice(wEnd);
       target.focus();
       target.setSelectionRange(wStart + wrapped.length, wStart + wrapped.length);
       target.dispatchEvent(new Event('input', { bubbles: true }));
-      showToast(`تم وضع خط تحت: ${word}`);
+      showToast(msgAddedWord(word));
       return;
     }
 
     // 4. إذا كان الحقل فارغاً: إدراج قالب وتحديد الكلمة للكتابة الفورية
     const placeholderWord = 'الكلمة';
-    const template = `[u:${placeholderWord}]`;
+    const template = `${prefix}${placeholderWord}]`;
     target.value = val.slice(0, start) + template + val.slice(end);
     target.focus();
     target.setSelectionRange(start + 3, start + 3 + placeholderWord.length);
     target.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function applyUnderlineToActiveInput() {
+    applyInlineTagToActiveInput('u');
+  }
+
+  function applyBoldToActiveInput() {
+    applyInlineTagToActiveInput('b');
   }
 
   function getCurrentExam() {
@@ -848,6 +1035,25 @@
       };
     });
 
+    // تحديد نموذج الأسئلة (أ / ب / ج)
+    const curVariant = exam.variant || '';
+    document.querySelectorAll('[data-exam-variant]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.examVariant === curVariant);
+      btn.onclick = () => {
+        exam.variant = btn.dataset.examVariant;
+        exam.updatedAt = new Date().toISOString().slice(0, 10);
+        persistExams();
+        document.querySelectorAll('[data-exam-variant]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.examVariant === exam.variant);
+        });
+      };
+    });
+
+    const btnGenB = $('btnGenerateVariantB');
+    if (btnGenB) {
+      btnGenB.onclick = () => generateVariantBFromCurrent();
+    }
+
     // خانة اسم الطالب الاختيارية
     const chkStudent = $('chkShowStudentName');
     if (chkStudent) {
@@ -924,6 +1130,97 @@
     renderQuestionsList();
   }
 
+  function shuffleArrayDistinct(arr) {
+    if (!Array.isArray(arr) || arr.length <= 1) return arr;
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    const unchanged = copy.every((el, i) => el === arr[i]);
+    if (unchanged) {
+      const first = copy.shift();
+      copy.push(first);
+    }
+    return copy;
+  }
+
+  function shuffleRichItemInternals(it) {
+    if (it && typeof it === 'object' && Array.isArray(it.subOptions) && it.subOptions.length > 1) {
+      it.subOptions = shuffleArrayDistinct(it.subOptions);
+    }
+    return it;
+  }
+
+  function generateVariantBFromCurrent() {
+    const srcExam = getCurrentExam();
+    if (!srcExam) return;
+    if (!srcExam.questions || !srcExam.questions.length) {
+      showToast('أضف أسئلة أولاً قبل توليد نموذج (ب)');
+      return;
+    }
+
+    if (!srcExam.variant) {
+      srcExam.variant = 'A';
+    }
+
+    const cloned = JSON.parse(JSON.stringify(srcExam));
+    cloned.id = uid('exam');
+    cloned.variant = 'B';
+    cloned.updatedAt = new Date().toISOString().slice(0, 10);
+
+    const baseDoc = (srcExam.docName || srcExam.examTitle || 'امتحان').trim();
+    if (/نموذج\s*\(?أ\)?/.test(baseDoc)) {
+      cloned.docName = baseDoc.replace(/نموذج\s*\(?أ\)?/, 'نموذج (ب)');
+    } else if (/Model\s*\(?A\)?/i.test(baseDoc)) {
+      cloned.docName = baseDoc.replace(/Model\s*\(?A\)?/i, 'Model (B)');
+    } else {
+      cloned.docName = srcExam.dir === 'ltr' ? `${baseDoc} - Model (B)` : `${baseDoc} - نموذج (ب)`;
+    }
+
+    // خلط الأسئلة داخل كل قسم مع إبقاء عناوين الأقسام في أماكنها، وخلط الفقرات والخيارات الداخلية
+    const origQs = cloned.questions || [];
+    const rebuiltQs = [];
+    let group = [];
+    const flushGroup = () => {
+      if (!group.length) return;
+      const shuffled = shuffleArrayDistinct(group);
+      shuffled.forEach((q) => {
+        q.id = uid('q');
+        if (Array.isArray(q.items) && q.items.length > 0) {
+          q.items = shuffleArrayDistinct(q.items.map(shuffleRichItemInternals));
+        }
+        if (Array.isArray(q.blocks)) {
+          q.blocks.forEach((b) => {
+            if (b && (b.type === 'points' || b.type === 'branches' || b.type === 'mcq') && Array.isArray(b.items)) {
+              b.items = shuffleArrayDistinct(b.items.map(shuffleRichItemInternals));
+            }
+          });
+        }
+        rebuiltQs.push(q);
+      });
+      group = [];
+    };
+
+    origQs.forEach((q) => {
+      if (q && q.type === 'section') {
+        flushGroup();
+        q.id = uid('sec');
+        rebuiltQs.push(q);
+      } else {
+        group.push(q);
+      }
+    });
+    flushGroup();
+    cloned.questions = rebuiltQs;
+
+    state.exams.unshift(cloned);
+    state.currentExamId = cloned.id;
+    persistExams();
+    renderEditor();
+    showToast('تم توليد «نموذج (ب)» وفتحه — ونموذج (أ) محفوظ في السجل');
+  }
+
   function renderQuestionsList() {
     const exam = getCurrentExam();
     if (!exam) return;
@@ -987,6 +1284,7 @@
             <div class="q-controls">
               <button type="button" class="q-ctrl-btn" data-qact="up" data-idx="${idx}" title="أعلى">↑</button>
               <button type="button" class="q-ctrl-btn" data-qact="down" data-idx="${idx}" title="أسفل">↓</button>
+              <button type="button" class="q-ctrl-btn" data-qact="dup" data-idx="${idx}" title="تكرار السؤال">⧉</button>
               <button type="button" class="q-ctrl-btn" data-qact="edit" data-idx="${idx}" title="تعديل">✎</button>
               <button type="button" class="q-ctrl-btn danger" data-qact="del" data-idx="${idx}" title="حذف">🗑</button>
             </div>
@@ -1014,6 +1312,13 @@
           [qs[idx + 1], qs[idx]] = [qs[idx], qs[idx + 1]];
           persistExams();
           renderQuestionsList();
+        } else if (act === 'dup') {
+          const cloned = JSON.parse(JSON.stringify(targetItem));
+          cloned.id = uid(isSection ? 'sec' : 'q');
+          qs.splice(idx + 1, 0, cloned);
+          persistExams();
+          renderQuestionsList();
+          showToast('تم تكرار السؤال بنجاح');
         } else if (act === 'edit') {
           if (isSection) openSectionModal(targetItem);
           else openQuestionModal(targetItem);
@@ -1688,7 +1993,7 @@
       if (b.text && String(b.text).trim()) return true;
       if (Array.isArray(b.items) && b.items.some((it) => {
         const o = itemToObj(it);
-        return o.text.trim() || o.subOptions.some((s) => s.trim());
+        return o.text.trim() || o.subOptions.some((s) => s.trim()) || o.subPoetry.some((l) => l.sadr.trim() || l.ajuz.trim()) || (typeof o.subQuran === 'string' && o.subQuran.trim());
       })) return true;
       if (Array.isArray(b.lines) && b.lines.some((l) => (l.sadr && l.sadr.trim()) || (l.ajuz && l.ajuz.trim()))) return true;
       if (Array.isArray(b.pairs) && b.pairs.some((p) => (p.a && p.a.trim()) || (p.b && p.b.trim()))) return true;
@@ -2341,7 +2646,9 @@
     const count = res.pages.length;
     const badge = $('previewPageBadge');
     if (badge) {
-      if (mode === 'fit1') {
+      if (mode === 'twoUp') {
+        badge.textContent = `نسختان A4 مع خط قص (خط ${res.usedFontSize}px)`;
+      } else if (mode === 'fit1') {
         badge.textContent = `صفحة واحدة (خط ${res.usedFontSize}px)`;
       } else {
         badge.textContent = count === 1 ? 'صفحة واحدة A4' : `${count} صفحات A4`;
@@ -2978,6 +3285,9 @@
     // ===== محرر المعادلات السريع المطور (v17) =====
     if ($('btnUnderlineWord')) {
       $('btnUnderlineWord').onclick = () => applyUnderlineToActiveInput();
+    }
+    if ($('btnBoldWord')) {
+      $('btnBoldWord').onclick = () => applyBoldToActiveInput();
     }
     if ($('btnOpenEqBuilder')) {
       $('btnOpenEqBuilder').onclick = function () {
