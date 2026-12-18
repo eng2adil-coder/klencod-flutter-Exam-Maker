@@ -93,6 +93,7 @@ window.ExamRenderer = {
     if (item && typeof item === 'object') {
       return {
         text: String(item.text || ''),
+        afterText: String(item.afterText || ''),
         marks: String(item.marks || ''),
         subLayout: item.subLayout || 'cols-2',
         subOptions: Array.isArray(item.subOptions)
@@ -108,6 +109,7 @@ window.ExamRenderer = {
     }
     return {
       text: String(item || ''),
+      afterText: '',
       marks: '',
       subLayout: 'cols-2',
       subOptions: [],
@@ -195,7 +197,7 @@ window.ExamRenderer = {
         const isLTR = labels.markUnit === 'Marks';
         const items = (block.items || [])
           .map((it) => this.normalizeRichItem(it))
-          .filter((it) => it.text.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
+          .filter((it) => it.text.trim() || it.afterText.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
         if (!items.length) return '';
         return `<div class="paper-tf-list">${items.map((it, i) => `
           <div class="paper-point-item">
@@ -204,6 +206,7 @@ window.ExamRenderer = {
               ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
               ${this.renderSubQuranHTML(it, fmt)}
               ${this.renderSubPoetryHTML(it, fmt)}
+              ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
               ${this.renderSubOptionsHTML(it, labels, fmt)}
             </div>
             ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -215,7 +218,7 @@ window.ExamRenderer = {
         const isLTR = labels.markUnit === 'Marks';
         const items = (block.items || [])
           .map((it) => this.normalizeRichItem(it))
-          .filter((it) => it.text.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
+          .filter((it) => it.text.trim() || it.afterText.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
         if (!items.length) return '';
         return `<div class="paper-branches">${items.map((it, i) => `
           <div class="paper-branch-item">
@@ -224,6 +227,7 @@ window.ExamRenderer = {
               ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
               ${this.renderSubQuranHTML(it, fmt)}
               ${this.renderSubPoetryHTML(it, fmt)}
+              ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
               ${this.renderSubOptionsHTML(it, labels, fmt)}
             </div>
             ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -235,7 +239,7 @@ window.ExamRenderer = {
         const isLTR = labels.markUnit === 'Marks';
         const items = (block.items || [])
           .map((it) => this.normalizeRichItem(it))
-          .filter((it) => it.text.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
+          .filter((it) => it.text.trim() || it.afterText.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
         if (!items.length) return '';
         const cols = block.cols === 4 ? 'cols-4' : 'cols-2';
         return `<div class="paper-mcq-grid ${cols}">${items.map((it, i) => `
@@ -245,6 +249,7 @@ window.ExamRenderer = {
               ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
               ${this.renderSubQuranHTML(it, fmt)}
               ${this.renderSubPoetryHTML(it, fmt)}
+              ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
               ${this.renderSubOptionsHTML(it, labels, fmt)}
             </div>
             ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -368,9 +373,9 @@ window.ExamRenderer = {
     if (Array.isArray(q.items) && q.items.length) {
       const normItems = q.items
         .map((it) => this.normalizeRichItem(it))
-        .filter((it) => it.text.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
+        .filter((it) => it.text.trim() || it.afterText.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
       if (normItems.length) {
-        const hasAnySub = normItems.some((it) => it.subOptions.length > 0 || it.subPoetry.length > 0 || it.subQuran.trim() !== '');
+        const hasAnySub = normItems.some((it) => it.subOptions.length > 0 || it.subPoetry.length > 0 || it.subQuran.trim() !== '' || it.afterText.trim() !== '');
         if (q.type === 'mcq' && !hasAnySub) {
           const opts = normItems.map((it, i) => `<div class="paper-point-item"><strong>${i + 1}-</strong><div class="paper-item-content">${fmt(it.text)}</div>${this.formatItemMarksHTML(it, isLTR, esc)}</div>`).join('');
           bodyHtml += `<div class="paper-mcq-grid cols-2">${opts}</div>`;
@@ -382,6 +387,7 @@ window.ExamRenderer = {
                 ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
                 ${this.renderSubQuranHTML(it, fmt)}
                 ${this.renderSubPoetryHTML(it, fmt)}
+                ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
                 ${this.renderSubOptionsHTML(it, labels, fmt)}
               </div>
               ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -398,6 +404,7 @@ window.ExamRenderer = {
                   ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
                   ${this.renderSubQuranHTML(it, fmt)}
                   ${this.renderSubPoetryHTML(it, fmt)}
+                  ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
                   ${this.renderSubOptionsHTML(it, labels, fmt)}
                 </div>
                 ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -837,6 +844,7 @@ window.ExamRenderer = {
   .paper-variant-badge { display: inline-block; font-size: 0.88em; font-weight: 800; color: var(--paper-accent); border: 1.4px solid var(--paper-accent); background: #F9FAFB; padding: 1px 11px; border-radius: 999px; margin-top: 2px; }
   .paper-item-marks { font-weight: 700; font-size: 0.86em; color: var(--paper-accent); white-space: nowrap; flex-shrink: 0; margin-inline-start: 6px; }
   .paper-sub-quran-box { margin: 4px 4px 5px; padding: 5px 11px; font-size: 1.08em; line-height: 1.75; }
+  .paper-item-after-text { margin-top: 4px; }
   .a4-paper.two-up-sheet { padding: 5mm 7mm; display: flex; flex-direction: column; justify-content: space-between; }
   .two-up-half { height: 140mm; overflow: hidden; position: relative; }
   .two-up-half .a4-inner-style { height: 100%; }

@@ -277,6 +277,7 @@
     if (it && typeof it === 'object') {
       return {
         text: String(it.text || ''),
+        afterText: String(it.afterText || ''),
         marks: String(it.marks || ''),
         subLayout: it.subLayout || 'cols-2',
         subOptions: Array.isArray(it.subOptions) ? it.subOptions.map((s) => String(s || '')) : [],
@@ -286,21 +287,23 @@
         subQuran: typeof it.subQuran === 'string' ? it.subQuran : null
       };
     }
-    return { text: String(it || ''), marks: '', subLayout: 'cols-2', subOptions: [], subPoetry: [], subQuran: null };
+    return { text: String(it || ''), afterText: '', marks: '', subLayout: 'cols-2', subOptions: [], subPoetry: [], subQuran: null };
   }
 
   function compactItemForSave(it) {
     const obj = itemToObj(it);
     const cleanText = obj.text.trim();
+    const cleanAfterText = obj.afterText.trim();
     const cleanMarks = obj.marks.trim();
     const cleanSubs = obj.subOptions.map((s) => s.trim()).filter(Boolean);
     const cleanPoetry = obj.subPoetry
       .map((l) => ({ sadr: String(l.sadr || '').trim(), ajuz: String(l.ajuz || '').trim() }))
       .filter((l) => l.sadr || l.ajuz);
     const cleanQuran = typeof obj.subQuran === 'string' ? obj.subQuran.trim() : '';
-    if (!cleanText && !cleanSubs.length && !cleanPoetry.length && !cleanQuran) return null;
-    if (!cleanSubs.length && !cleanPoetry.length && !cleanQuran && !cleanMarks) return cleanText;
+    if (!cleanText && !cleanAfterText && !cleanSubs.length && !cleanPoetry.length && !cleanQuran) return null;
+    if (!cleanAfterText && !cleanSubs.length && !cleanPoetry.length && !cleanQuran && !cleanMarks) return cleanText;
     const res = { text: cleanText };
+    if (cleanAfterText) res.afterText = cleanAfterText;
     if (cleanMarks) res.marks = cleanMarks;
     if (cleanSubs.length) {
       res.subLayout = obj.subLayout || 'cols-2';
@@ -541,6 +544,29 @@
         pBox.appendChild(addVerseBtn);
 
         card.appendChild(pBox);
+      }
+
+      if (hasQuranBox || itemObj.subPoetry.length > 0 || (itemObj.afterText && itemObj.afterText.trim())) {
+        const afterBox = document.createElement('div');
+        afterBox.className = 'sub-opts-box';
+
+        const afterHead = document.createElement('div');
+        afterHead.className = 'sub-opts-head';
+        afterHead.innerHTML = `<span class="field-label" style="font-size:11.5px;">📝 نص أسفل الأبيات / الآية (اختياري):</span>`;
+        afterBox.appendChild(afterHead);
+
+        const afterTa = createAutoGrowTa(
+          itemObj.afterText || '',
+          'مثال: انطلق من قول الشاعر، واكتب بأسلوبك... أو أعرب ما تحته خط...',
+          'sub-opt-ta'
+        );
+        afterTa.oninput = () => {
+          itemObj.afterText = afterTa.value;
+          autoGrowTextarea(afterTa);
+          if (onChange) onChange();
+        };
+        afterBox.appendChild(afterTa);
+        card.appendChild(afterBox);
       }
 
       if (itemObj.subOptions.length > 0) {
@@ -1993,7 +2019,7 @@
       if (b.text && String(b.text).trim()) return true;
       if (Array.isArray(b.items) && b.items.some((it) => {
         const o = itemToObj(it);
-        return o.text.trim() || o.subOptions.some((s) => s.trim()) || o.subPoetry.some((l) => l.sadr.trim() || l.ajuz.trim()) || (typeof o.subQuran === 'string' && o.subQuran.trim());
+        return o.text.trim() || o.afterText.trim() || o.subOptions.some((s) => s.trim()) || o.subPoetry.some((l) => l.sadr.trim() || l.ajuz.trim()) || (typeof o.subQuran === 'string' && o.subQuran.trim());
       })) return true;
       if (Array.isArray(b.lines) && b.lines.some((l) => (l.sadr && l.sadr.trim()) || (l.ajuz && l.ajuz.trim()))) return true;
       if (Array.isArray(b.pairs) && b.pairs.some((p) => (p.a && p.a.trim()) || (p.b && p.b.trim()))) return true;

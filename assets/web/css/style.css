@@ -3386,6 +3386,10 @@ body.dark-mode .eq-iraq-title {
   line-height: 1.75;
 }
 
+.paper-item-after-text {
+  margin-top: 4px;
+}
+
 /* وضع نسختين على ورقة A4 واحدة مع خط قص */
 .a4-paper.two-up-sheet {
   padding: 19px 26px;
