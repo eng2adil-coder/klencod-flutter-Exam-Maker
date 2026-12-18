@@ -92,6 +92,9 @@ class _ExamWebViewPageState extends State<ExamWebViewPage> {
 
   Future<void> _loadApp() async {
     try {
+      try {
+        await _controller.clearCache();
+      } catch (_) {}
       await _controller.loadFlutterAsset('assets/web/index.html');
     } catch (_) {
       if (mounted) {

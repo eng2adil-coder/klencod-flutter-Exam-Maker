@@ -292,16 +292,28 @@ window.ExamRenderer = {
           ? `<div class="paper-passage-box">${fmt(block.text)}</div>`
           : '';
 
-      case 'quran':
-        return block.text
+      case 'quran': {
+        const qMain = block.text && block.text.trim()
           ? `<div class="paper-quran-box">${fmt(block.text)}</div>`
           : '';
+        const qAfter = block.afterText && block.afterText.trim()
+          ? `<div class="paper-block-after-text">${fmt(block.afterText)}</div>`
+          : '';
+        return qMain + qAfter;
+      }
 
       case 'poetry': {
         const lines = (block.lines || []).filter((l) => l.sadr || l.ajuz);
-        if (!lines.length) return '';
+        const beforeHtml = block.beforeText && block.beforeText.trim()
+          ? `<div class="paper-block-before-text">${fmt(block.beforeText)}</div>`
+          : '';
+        const afterHtml = block.afterText && block.afterText.trim()
+          ? `<div class="paper-block-after-text">${fmt(block.afterText)}</div>`
+          : '';
+        if (!lines.length && !beforeHtml && !afterHtml) return '';
         const rows = lines.map((l) => `<tr><td>${fmt(l.sadr)}</td><td class="sep">***</td><td>${fmt(l.ajuz)}</td></tr>`).join('');
-        return `<table class="paper-poetry-table">${rows}</table>`;
+        const tableHtml = lines.length ? `<table class="paper-poetry-table">${rows}</table>` : '';
+        return `${beforeHtml}${tableHtml}${afterHtml}`;
       }
 
       case 'matching': {
@@ -368,6 +380,10 @@ window.ExamRenderer = {
         </tr>
       `).join('');
       bodyHtml += `<table class="paper-poetry-table">${rows}</table>`;
+    }
+
+    if ((q.type === 'poetry' || q.type === 'quran') && q.afterText && String(q.afterText).trim()) {
+      bodyHtml += `<div class="paper-block-after-text">${fmt(q.afterText)}</div>`;
     }
 
     if (Array.isArray(q.items) && q.items.length) {
@@ -845,6 +861,8 @@ window.ExamRenderer = {
   .paper-item-marks { font-weight: 700; font-size: 0.86em; color: var(--paper-accent); white-space: nowrap; flex-shrink: 0; margin-inline-start: 6px; }
   .paper-sub-quran-box { margin: 4px 4px 5px; padding: 5px 11px; font-size: 1.08em; line-height: 1.75; }
   .paper-item-after-text { margin-top: 4px; }
+  .paper-block-before-text { margin: 2px 0 4px; }
+  .paper-block-after-text { margin: 4px 0 6px; }
   .a4-paper.two-up-sheet { padding: 5mm 7mm; display: flex; flex-direction: column; justify-content: space-between; }
   .two-up-half { height: 140mm; overflow: hidden; position: relative; }
   .two-up-half .a4-inner-style { height: 100%; }

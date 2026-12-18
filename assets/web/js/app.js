@@ -388,7 +388,8 @@
       if (!itemObj.subLayout) itemObj.subLayout = 'cols-2';
 
       const hasQuranBox = typeof itemObj.subQuran === 'string';
-      if (!hasQuranBox || itemObj.subPoetry.length === 0 || itemObj.subOptions.length === 0) {
+      const hasAfterBox = hasQuranBox || itemObj.subPoetry.length > 0 || !!itemObj.showAfterText || !!(itemObj.afterText && itemObj.afterText.trim());
+      if (!hasQuranBox || itemObj.subPoetry.length === 0 || itemObj.subOptions.length === 0 || !hasAfterBox) {
         const toggleWrap = document.createElement('div');
         toggleWrap.className = 'sub-opt-toggle-wrap';
 
@@ -429,6 +430,19 @@
             if (onRerender) onRerender();
           };
           toggleWrap.appendChild(addSubBtn);
+        }
+
+        if (!hasAfterBox) {
+          const addAfterBtn = document.createElement('button');
+          addAfterBtn.type = 'button';
+          addAfterBtn.className = 'sub-opt-toggle-btn';
+          addAfterBtn.textContent = '+ نص أسفل الفرع';
+          addAfterBtn.onclick = () => {
+            itemObj.showAfterText = true;
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+          toggleWrap.appendChild(addAfterBtn);
         }
 
         card.appendChild(toggleWrap);
@@ -546,13 +560,25 @@
         card.appendChild(pBox);
       }
 
-      if (hasQuranBox || itemObj.subPoetry.length > 0 || (itemObj.afterText && itemObj.afterText.trim())) {
+      if (hasAfterBox) {
         const afterBox = document.createElement('div');
-        afterBox.className = 'sub-opts-box';
+        afterBox.className = 'sub-opts-box after-text-box';
 
         const afterHead = document.createElement('div');
         afterHead.className = 'sub-opts-head';
-        afterHead.innerHTML = `<span class="field-label" style="font-size:11.5px;">📝 نص أسفل الأبيات / الآية (اختياري):</span>`;
+        afterHead.innerHTML = `
+          <span class="field-label" style="font-size:11.5px;">📝 نص أسفل الأبيات / الآية (اختياري):</span>
+          ${(!hasQuranBox && itemObj.subPoetry.length === 0) ? '<button type="button" class="q-ctrl-btn danger" data-aact="clearAfter" title="إزالة">✕</button>' : ''}
+        `;
+        const clrAfterBtn = afterHead.querySelector('[data-aact="clearAfter"]');
+        if (clrAfterBtn) {
+          clrAfterBtn.onclick = () => {
+            itemObj.afterText = '';
+            itemObj.showAfterText = false;
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+        }
         afterBox.appendChild(afterHead);
 
         const afterTa = createAutoGrowTa(
@@ -1680,7 +1706,29 @@
         ta.onfocus = () => { state.lastFocusedInput = ta; };
         ta.oninput = () => { b.text = ta.value; };
         body.appendChild(ta);
+
+        if (b.type === 'quran') {
+          const afterWrap = document.createElement('div');
+          afterWrap.className = 'sub-opts-box after-text-box';
+          afterWrap.style.marginInlineStart = '0';
+          afterWrap.style.marginTop = '6px';
+          afterWrap.innerHTML = `<span class="field-label" style="font-size:11.5px;">📝 نص أسفل الآية / الحديث (اختياري):</span>`;
+          const afterTa = createAutoGrowTa(b.afterText || '', 'مثال: أعرب ما تحته خط... أو أجب عما يأتي...', 'sub-opt-ta');
+          afterTa.oninput = () => { b.afterText = afterTa.value; autoGrowTextarea(afterTa); };
+          afterWrap.appendChild(afterTa);
+          body.appendChild(afterWrap);
+        }
       } else if (b.type === 'poetry') {
+        const beforeLbl = document.createElement('label');
+        beforeLbl.className = 'field-label';
+        beforeLbl.style.cssText = 'font-size:11.5px;display:block;margin-bottom:4px;';
+        beforeLbl.textContent = 'نص قبل الأبيات (اختياري):';
+        const beforeTa = createAutoGrowTa(b.beforeText || '', 'مثال: قال الشاعر:', 'sub-opt-ta');
+        beforeTa.style.marginBottom = '6px';
+        beforeTa.oninput = () => { b.beforeText = beforeTa.value; autoGrowTextarea(beforeTa); };
+        body.appendChild(beforeLbl);
+        body.appendChild(beforeTa);
+
         const listDiv = document.createElement('div');
         listDiv.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin-bottom:6px;';
         (b.lines || []).forEach((ln, lIdx) => {
@@ -1713,6 +1761,16 @@
           renderModalBlocks();
         };
         body.appendChild(addBtn);
+
+        const afterWrap = document.createElement('div');
+        afterWrap.className = 'sub-opts-box after-text-box';
+        afterWrap.style.marginInlineStart = '0';
+        afterWrap.style.marginTop = '8px';
+        afterWrap.innerHTML = `<span class="field-label" style="font-size:11.5px;">📝 نص أسفل الأبيات (اختياري):</span>`;
+        const afterTa = createAutoGrowTa(b.afterText || '', 'مثال: انطلق من قول الشاعر، واكتب بأسلوبك مقالة عن حب الوطن...', 'sub-opt-ta');
+        afterTa.oninput = () => { b.afterText = afterTa.value; autoGrowTextarea(afterTa); };
+        afterWrap.appendChild(afterTa);
+        body.appendChild(afterWrap);
       } else if (b.type === 'matching') {
         const heads = document.createElement('div');
         heads.className = 'poetry-row';
@@ -1783,6 +1841,10 @@
           applyUnderlineToActiveInput();
           return;
         }
+        if (ins === '[b:]') {
+          applyBoldToActiveInput();
+          return;
+        }
         if (ins.startsWith('[frac:')) {
           openEquationModal({ mode: 'cursor', blockType: 'equation', initialTab: 'fraction' });
           return;
@@ -1821,6 +1883,10 @@
         <div class="form-group full">
           <label class="field-label">نص الآية القرآنية أو الحديث الشريف</label>
           <textarea id="qQuranText" class="textarea" rows="2" enterkeyhint="enter" placeholder="قال تعالى: ﴿ ... ﴾">${esc(data.quranText || '')}</textarea>
+        </div>
+        <div class="sub-opts-box after-text-box" style="margin-inline-start:0;margin-top:6px;">
+          <label class="field-label" style="font-size:11.5px;">📝 نص أسفل الآية / الحديث (اختياري):</label>
+          <textarea id="qAfterText" class="textarea sub-opt-ta" rows="2" enterkeyhint="enter" placeholder="مثال: أعرب ما تحته خط... أو استخرج مما سبق...">${esc(data.afterText || '')}</textarea>
         </div>
       `;
     }
@@ -1869,6 +1935,15 @@
 
       lines.forEach((l) => addPoetryRow(l.sadr, l.ajuz));
       $('btnAddPoetryLine').onclick = () => addPoetryRow();
+
+      const pAfterWrap = document.createElement('div');
+      pAfterWrap.className = 'sub-opts-box after-text-box';
+      pAfterWrap.style.cssText = 'margin-inline-start:0;margin-top:8px;';
+      pAfterWrap.innerHTML = `
+        <label class="field-label" style="font-size:11.5px;">📝 نص أسفل الأبيات (اختياري):</label>
+        <textarea id="qAfterText" class="textarea sub-opt-ta" rows="2" enterkeyhint="enter" placeholder="مثال: انطلق من قول الشاعر، واكتب بأسلوبك مقالة عن حب الوطن...">${esc(data.afterText || '')}</textarea>
+      `;
+      poetryBlock.appendChild(pAfterWrap);
     }
 
     const listTitleMap = {
@@ -1928,7 +2003,7 @@
       renderDynItemsList();
     };
 
-    container.querySelectorAll('#qQuranText, #qPassageText').forEach((el) => {
+    container.querySelectorAll('#qQuranText, #qPassageText, #qAfterText').forEach((el) => {
       el.onfocus = () => { state.lastFocusedInput = el; };
     });
     refreshAutoGrowTextareas(container);
@@ -2006,6 +2081,7 @@
 
     const quranText = $('qQuranText') ? $('qQuranText').value.trim() : '';
     const passageText = $('qPassageText') ? $('qPassageText').value.trim() : '';
+    const afterText = $('qAfterText') ? $('qAfterText').value.trim() : '';
     const blocks = JSON.parse(JSON.stringify(state.modalBlocks || [])).map((b) => {
       if (b && (b.type === 'points' || b.type === 'branches' || b.type === 'mcq') && Array.isArray(b.items)) {
         b.items = b.items.map(compactItemForSave).filter(Boolean);
@@ -2016,7 +2092,7 @@
     const hasBlockContent = blocks.some((b) => {
       if (!b) return false;
       if (b.type === 'lines') return true;
-      if (b.text && String(b.text).trim()) return true;
+      if ((b.text && String(b.text).trim()) || (b.beforeText && String(b.beforeText).trim()) || (b.afterText && String(b.afterText).trim())) return true;
       if (Array.isArray(b.items) && b.items.some((it) => {
         const o = itemToObj(it);
         return o.text.trim() || o.afterText.trim() || o.subOptions.some((s) => s.trim()) || o.subPoetry.some((l) => l.sadr.trim() || l.ajuz.trim()) || (typeof o.subQuran === 'string' && o.subQuran.trim());
@@ -2028,7 +2104,7 @@
       return false;
     });
 
-    if (!text && !items.length && !poetryLines.length && !quranText && !passageText && !state.modalQuestionImage && !hasBlockContent) {
+    if (!text && !afterText && !items.length && !poetryLines.length && !quranText && !passageText && !state.modalQuestionImage && !hasBlockContent) {
       showToast('يرجى كتابة نص السؤال أو إضافة فروع أو نقاط أو أداة واحدة على الأقل');
       $('qText').focus();
       return;
@@ -2043,6 +2119,7 @@
       poetryLines,
       quranText,
       passageText,
+      afterText,
       image: state.modalQuestionImage,
       imageSize: $('qImageSize').value,
       blocks
