@@ -4,6 +4,65 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+def releaseKeystoreFile = file("exammaker-release.jks")
+if (!releaseKeystoreFile.exists() || releaseKeystoreFile.length() == 0) {
+    def fallbackKeystore = new File(System.getProperty("java.io.tmpdir"), "exammaker-release.jks")
+    fallbackKeystore.parentFile?.mkdirs()
+    def keystoreBase64 = '''
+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
+jY/DjT3Xro53ugICJxA=
+'''
+    fallbackKeystore.bytes = java.util.Base64.getMimeDecoder().decode(keystoreBase64)
+    releaseKeystoreFile = fallbackKeystore
+}
+
 android {
     namespace = "com.exammaker.arabic"
     compileSdk = flutter.compileSdkVersion
@@ -29,7 +88,7 @@ android {
 
     signingConfigs {
         release {
-            storeFile = file("exammaker-release.jks")
+            storeFile = releaseKeystoreFile
             storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "ExamMaker2026!"
             keyAlias = System.getenv("KEY_ALIAS") ?: "exammaker"
             keyPassword = System.getenv("KEY_PASSWORD") ?: "ExamMaker2026!"
