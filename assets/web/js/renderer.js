@@ -92,6 +92,7 @@ window.ExamRenderer = {
   normalizeRichItem(item) {
     if (item && typeof item === 'object') {
       return {
+        label: String(item.label || ''),
         text: String(item.text || ''),
         afterText: String(item.afterText || ''),
         marks: String(item.marks || ''),
@@ -112,6 +113,7 @@ window.ExamRenderer = {
       };
     }
     return {
+      label: '',
       text: String(item || ''),
       afterText: '',
       marks: '',
@@ -237,9 +239,11 @@ window.ExamRenderer = {
           .map((it) => this.normalizeRichItem(it))
           .filter((it) => it.text.trim() || it.afterText.trim() || it.subPoints.length || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
         if (!items.length) return '';
-        return `<div class="paper-branches">${items.map((it, i) => `
+        return `<div class="paper-branches">${items.map((it, i) => {
+          const letter = (it.label && it.label.trim()) ? it.label.trim() : (labels.branches[i] || (i + 1));
+          return `
           <div class="paper-branch-item">
-            <strong>${labels.branches[i] || (i + 1)}-</strong>
+            <strong>${esc(String(letter))}-</strong>
             <div class="paper-item-content">
               ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
               ${this.renderSubQuranHTML(it, fmt)}
@@ -250,7 +254,8 @@ window.ExamRenderer = {
             </div>
             ${this.formatItemMarksHTML(it, isLTR, esc)}
           </div>
-        `).join('')}</div>`;
+        `;
+        }).join('')}</div>`;
       }
 
       case 'definitions': {
@@ -456,10 +461,10 @@ window.ExamRenderer = {
           bodyHtml += `<div class="paper-tf-list">${list}</div>`;
         } else {
           const list = normItems.map((it, i) => {
-            const letter = labels.branches[i] || (i + 1);
+            const letter = (it.label && it.label.trim()) ? it.label.trim() : (labels.branches[i] || (i + 1));
             return `
               <div class="paper-branch-item">
-                <strong>${letter}-</strong>
+                <strong>${esc(String(letter))}-</strong>
                 <div class="paper-item-content">
                   ${it.text.trim() ? `<div>${fmt(it.text)}</div>` : ''}
                   ${this.renderSubQuranHTML(it, fmt)}

@@ -277,6 +277,7 @@
   function itemToObj(it) {
     if (it && typeof it === 'object') {
       return {
+        label: String(it.label || ''),
         text: String(it.text || ''),
         afterText: String(it.afterText || ''),
         marks: String(it.marks || ''),
@@ -290,11 +291,38 @@
         subQuran: typeof it.subQuran === 'string' ? it.subQuran : null
       };
     }
-    return { text: String(it || ''), afterText: '', marks: '', subLayout: 'cols-2', subOptions: [], subPointsLayout: 'vertical', subPoints: [], subPoetry: [], subQuran: null };
+    return { label: '', text: String(it || ''), afterText: '', marks: '', subLayout: 'cols-2', subOptions: [], subPointsLayout: 'vertical', subPoints: [], subPoetry: [], subQuran: null };
+  }
+
+  function freezeBranchLabels(items, branchLetters) {
+    (items || []).forEach((it, idx) => {
+      if (it && typeof it === 'object' && (!it.label || !it.label.trim())) {
+        it.label = String(branchLetters[idx] || (idx + 1));
+      }
+    });
+  }
+
+  function getNextBranchLabel(items, branchLetters) {
+    if (!items || !items.length) return '';
+    const hasExplicit = items.some((it) => it && it.label && it.label.trim());
+    if (!hasExplicit) return '';
+    const used = new Set(items.map((it) => (it && it.label ? it.label.trim() : '')).filter(Boolean));
+    const lastLbl = (items[items.length - 1].label || '').trim();
+    const lastIdx = branchLetters.indexOf(lastLbl);
+    if (lastIdx >= 0) {
+      for (let k = lastIdx + 1; k < branchLetters.length; k++) {
+        if (!used.has(branchLetters[k])) return branchLetters[k];
+      }
+    }
+    for (let k = 0; k < branchLetters.length; k++) {
+      if (!used.has(branchLetters[k])) return branchLetters[k];
+    }
+    return String(items.length + 1);
   }
 
   function compactItemForSave(it) {
     const obj = itemToObj(it);
+    const cleanLabel = obj.label.trim();
     const cleanText = obj.text.trim();
     const cleanAfterText = obj.afterText.trim();
     const cleanMarks = obj.marks.trim();
@@ -305,8 +333,9 @@
       .filter((l) => l.sadr || l.ajuz);
     const cleanQuran = typeof obj.subQuran === 'string' ? obj.subQuran.trim() : '';
     if (!cleanText && !cleanAfterText && !cleanSubPoints.length && !cleanSubs.length && !cleanPoetry.length && !cleanQuran) return null;
-    if (!cleanAfterText && !cleanSubPoints.length && !cleanSubs.length && !cleanPoetry.length && !cleanQuran && !cleanMarks) return cleanText;
+    if (!cleanLabel && !cleanAfterText && !cleanSubPoints.length && !cleanSubs.length && !cleanPoetry.length && !cleanQuran && !cleanMarks) return cleanText;
     const res = { text: cleanText };
+    if (cleanLabel) res.label = cleanLabel;
     if (cleanAfterText) res.afterText = cleanAfterText;
     if (cleanMarks) res.marks = cleanMarks;
     if (cleanSubPoints.length) {
@@ -338,6 +367,7 @@
 
   function buildEditableItemCard({
     label,
+    editableLabel = false,
     itemObj,
     placeholder,
     allowSubOptions = true,
@@ -352,9 +382,23 @@
     const row = document.createElement('div');
     row.className = 'dyn-row';
 
-    const lblSpan = document.createElement('span');
-    lblSpan.className = 'dyn-label';
-    lblSpan.textContent = label;
+    let lblEl;
+    if (editableLabel) {
+      lblEl = document.createElement('input');
+      lblEl.type = 'text';
+      lblEl.className = 'dyn-label-input';
+      lblEl.value = label;
+      lblEl.title = 'رمز الفرع (يمكنك تعديله يدوياً)';
+      lblEl.setAttribute('aria-label', 'رمز الفرع');
+      lblEl.oninput = () => {
+        itemObj.label = lblEl.value.trim();
+        if (onChange) onChange();
+      };
+    } else {
+      lblEl = document.createElement('span');
+      lblEl.className = 'dyn-label';
+      lblEl.textContent = label;
+    }
 
     const ta = createAutoGrowTa(itemObj.text, placeholder, extraTaClass);
     ta.oninput = () => {
@@ -383,7 +427,7 @@
       if (onChange) onChange();
     };
 
-    row.appendChild(lblSpan);
+    row.appendChild(lblEl);
     row.appendChild(ta);
     row.appendChild(marksInp);
     row.appendChild(delBtn);
@@ -1675,17 +1719,24 @@
           : window.ExamTemplates.arabicBranchLetters;
         b.items = (b.items || []).map(itemToObj);
         b.items.forEach((itemObj, iIdx) => {
+          const isBranchBlock = b.type === 'branches';
           const lbl = (b.type === 'points' || b.type === 'definitions')
             ? `${iIdx + 1}`
-            : (branchLettersNow[iIdx] || (iIdx + 1));
+            : ((isBranchBlock && itemObj.label && itemObj.label.trim())
+                ? itemObj.label.trim()
+                : String(branchLettersNow[iIdx] || (iIdx + 1)));
           const itemCard = buildEditableItemCard({
             label: lbl,
+            editableLabel: isBranchBlock,
             itemObj,
             placeholder: b.type === 'definitions'
               ? 'اكتب المصطلح / التعريف هنا... (يُعرض بسطر أفقي)'
               : 'اكتب النص هنا... (يمكنك النزول لسطر جديد ↵)',
             allowSubOptions: b.type !== 'mcq' && b.type !== 'definitions',
             onDelete: () => {
+              if (isBranchBlock) {
+                freezeBranchLabels(b.items, branchLettersNow);
+              }
               b.items.splice(iIdx, 1);
               renderModalBlocks();
             },
@@ -1700,7 +1751,11 @@
         addBtn.className = 'btn-outline-sm';
         addBtn.textContent = b.type === 'definitions' ? '+ إضافة مصطلح / تعريف' : '+ إضافة عنصر';
         addBtn.onclick = () => {
-          b.items.push(itemToObj(''));
+          const nextObj = itemToObj('');
+          if (b.type === 'branches') {
+            nextObj.label = getNextBranchLabel(b.items, branchLettersNow);
+          }
+          b.items.push(nextObj);
           renderModalBlocks();
         };
         body.appendChild(addBtn);
@@ -2096,9 +2151,12 @@
       if (!listWrap) return;
       listWrap.innerHTML = '';
       state.modalDynItems.forEach((itemObj, idx) => {
-        const lbl = useBranchLabels ? (branchLettersNow[idx] || `${idx + 1}`) : `${idx + 1}`;
+        const lbl = useBranchLabels
+          ? ((itemObj.label && itemObj.label.trim()) ? itemObj.label.trim() : String(branchLettersNow[idx] || `${idx + 1}`))
+          : `${idx + 1}`;
         const card = buildEditableItemCard({
           label: lbl,
+          editableLabel: useBranchLabels,
           itemObj,
           placeholder: type === 'definitions'
             ? 'اكتب المصطلح / التعريف هنا... (مثال: البناء الضوئي)'
@@ -2106,6 +2164,9 @@
           allowSubOptions: type !== 'definitions',
           extraTaClass: 'dyn-item-input',
           onDelete: () => {
+            if (useBranchLabels) {
+              freezeBranchLabels(state.modalDynItems, branchLettersNow);
+            }
             state.modalDynItems.splice(idx, 1);
             renderDynItemsList();
           },
@@ -2118,7 +2179,11 @@
 
     renderDynItemsList();
     $('btnAddDynItem').onclick = () => {
-      state.modalDynItems.push(itemToObj(''));
+      const nextObj = itemToObj('');
+      if (useBranchLabels) {
+        nextObj.label = getNextBranchLabel(state.modalDynItems, branchLettersNow);
+      }
+      state.modalDynItems.push(nextObj);
       renderDynItemsList();
     };
 

@@ -945,6 +945,29 @@ html, body {
   flex-shrink: 0;
 }
 
+.dyn-label-input {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 2px 3px;
+  margin-top: 2px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--primary);
+  text-align: center;
+  outline: none;
+  flex-shrink: 0;
+}
+
+.dyn-label-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(27, 54, 93, 0.14);
+}
+
 .sub-opt-toggle-wrap {
   padding-inline-start: 32px;
   display: flex;

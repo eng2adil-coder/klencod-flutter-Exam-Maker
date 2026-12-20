@@ -27,9 +27,18 @@ android {
         multiDexEnabled = true
     }
 
+    signingConfigs {
+        release {
+            storeFile = file("exammaker-release.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "ExamMaker2026!"
+            keyAlias = System.getenv("KEY_ALIAS") ?: "exammaker"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: "ExamMaker2026!"
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig = signingConfigs.release
             minifyEnabled = false
             shrinkResources = false
         }
