@@ -52,6 +52,7 @@
     equation: '∑ معادلة رياضية',
     points: '1.2 نقاط مرقمة',
     branches: 'أ.ب فروع',
+    definitions: '↔ تعاريف (نقاط أفقية)',
     table: '⊞ جدول بيانات',
     lines: '≡ أسطر إجابة',
     geometry: '📐 رسم هندسي',
@@ -281,13 +282,15 @@
         marks: String(it.marks || ''),
         subLayout: it.subLayout || 'cols-2',
         subOptions: Array.isArray(it.subOptions) ? it.subOptions.map((s) => String(s || '')) : [],
+        subPointsLayout: it.subPointsLayout || 'vertical',
+        subPoints: Array.isArray(it.subPoints) ? it.subPoints.map((s) => String(s || '')) : [],
         subPoetry: Array.isArray(it.subPoetry)
           ? it.subPoetry.map((l) => ({ sadr: String((l && l.sadr) || ''), ajuz: String((l && l.ajuz) || '') }))
           : [],
         subQuran: typeof it.subQuran === 'string' ? it.subQuran : null
       };
     }
-    return { text: String(it || ''), afterText: '', marks: '', subLayout: 'cols-2', subOptions: [], subPoetry: [], subQuran: null };
+    return { text: String(it || ''), afterText: '', marks: '', subLayout: 'cols-2', subOptions: [], subPointsLayout: 'vertical', subPoints: [], subPoetry: [], subQuran: null };
   }
 
   function compactItemForSave(it) {
@@ -296,15 +299,20 @@
     const cleanAfterText = obj.afterText.trim();
     const cleanMarks = obj.marks.trim();
     const cleanSubs = obj.subOptions.map((s) => s.trim()).filter(Boolean);
+    const cleanSubPoints = obj.subPoints.map((s) => s.trim()).filter(Boolean);
     const cleanPoetry = obj.subPoetry
       .map((l) => ({ sadr: String(l.sadr || '').trim(), ajuz: String(l.ajuz || '').trim() }))
       .filter((l) => l.sadr || l.ajuz);
     const cleanQuran = typeof obj.subQuran === 'string' ? obj.subQuran.trim() : '';
-    if (!cleanText && !cleanAfterText && !cleanSubs.length && !cleanPoetry.length && !cleanQuran) return null;
-    if (!cleanAfterText && !cleanSubs.length && !cleanPoetry.length && !cleanQuran && !cleanMarks) return cleanText;
+    if (!cleanText && !cleanAfterText && !cleanSubPoints.length && !cleanSubs.length && !cleanPoetry.length && !cleanQuran) return null;
+    if (!cleanAfterText && !cleanSubPoints.length && !cleanSubs.length && !cleanPoetry.length && !cleanQuran && !cleanMarks) return cleanText;
     const res = { text: cleanText };
     if (cleanAfterText) res.afterText = cleanAfterText;
     if (cleanMarks) res.marks = cleanMarks;
+    if (cleanSubPoints.length) {
+      res.subPointsLayout = obj.subPointsLayout || 'vertical';
+      res.subPoints = cleanSubPoints;
+    }
     if (cleanSubs.length) {
       res.subLayout = obj.subLayout || 'cols-2';
       res.subOptions = cleanSubs;
@@ -383,13 +391,15 @@
 
     if (allowSubOptions) {
       if (!Array.isArray(itemObj.subOptions)) itemObj.subOptions = [];
+      if (!Array.isArray(itemObj.subPoints)) itemObj.subPoints = [];
       if (!Array.isArray(itemObj.subPoetry)) itemObj.subPoetry = [];
       if (typeof itemObj.subQuran !== 'string') itemObj.subQuran = null;
       if (!itemObj.subLayout) itemObj.subLayout = 'cols-2';
+      if (!itemObj.subPointsLayout) itemObj.subPointsLayout = 'vertical';
 
       const hasQuranBox = typeof itemObj.subQuran === 'string';
       const hasAfterBox = hasQuranBox || itemObj.subPoetry.length > 0 || !!itemObj.showAfterText || !!(itemObj.afterText && itemObj.afterText.trim());
-      if (!hasQuranBox || itemObj.subPoetry.length === 0 || itemObj.subOptions.length === 0 || !hasAfterBox) {
+      if (!hasQuranBox || itemObj.subPoetry.length === 0 || itemObj.subPoints.length === 0 || itemObj.subOptions.length === 0 || !hasAfterBox) {
         const toggleWrap = document.createElement('div');
         toggleWrap.className = 'sub-opt-toggle-wrap';
 
@@ -417,6 +427,19 @@
             if (onRerender) onRerender();
           };
           toggleWrap.appendChild(addPoetryBtn);
+        }
+
+        if (itemObj.subPoints.length === 0) {
+          const addPtsBtn = document.createElement('button');
+          addPtsBtn.type = 'button';
+          addPtsBtn.className = 'sub-opt-toggle-btn';
+          addPtsBtn.textContent = '+ إضافة نقاط (1، 2...)';
+          addPtsBtn.onclick = () => {
+            itemObj.subPoints = ['', ''];
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+          toggleWrap.appendChild(addPtsBtn);
         }
 
         if (itemObj.subOptions.length === 0) {
@@ -593,6 +616,88 @@
         };
         afterBox.appendChild(afterTa);
         card.appendChild(afterBox);
+      }
+
+      if (itemObj.subPoints.length > 0) {
+        const spBox = document.createElement('div');
+        spBox.className = 'sub-opts-box';
+
+        const spHead = document.createElement('div');
+        spHead.className = 'sub-opts-head';
+        spHead.innerHTML = `
+          <div class="sub-opts-pills">
+            <span class="field-label" style="font-size:11.5px;">🔢 نقاط داخل الفرع:</span>
+            <button type="button" class="mini-pill ${itemObj.subPointsLayout === 'vertical' ? 'active' : ''}" data-splay="vertical">عمودي (1، 2)</button>
+            <button type="button" class="mini-pill ${itemObj.subPointsLayout === 'horizontal' ? 'active' : ''}" data-splay="horizontal">أفقي (سطر واحد)</button>
+            <button type="button" class="mini-pill ${itemObj.subPointsLayout === 'cols-2' ? 'active' : ''}" data-splay="cols-2">عمودان</button>
+          </div>
+          <button type="button" class="q-ctrl-btn danger" data-spact="clearSubPts" title="إزالة جميع النقاط">✕</button>
+        `;
+        spHead.querySelectorAll('[data-splay]').forEach((pb) => {
+          pb.onclick = () => {
+            itemObj.subPointsLayout = pb.dataset.splay;
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+        });
+        spHead.querySelector('[data-spact="clearSubPts"]').onclick = () => {
+          itemObj.subPoints = [];
+          if (onChange) onChange();
+          if (onRerender) onRerender();
+        };
+        spBox.appendChild(spHead);
+
+        const spList = document.createElement('div');
+        spList.className = 'sub-opts-list';
+        itemObj.subPoints.forEach((pVal, pIdx) => {
+          const pRow = document.createElement('div');
+          pRow.className = 'dyn-row sub-opt-row';
+
+          const pLbl = document.createElement('span');
+          pLbl.className = 'dyn-label';
+          pLbl.textContent = `${pIdx + 1}-`;
+
+          const pTa = createAutoGrowTa(
+            pVal,
+            itemObj.subPointsLayout === 'horizontal' ? 'اكتب المصطلح أو النقطة هنا...' : 'اكتب نص النقطة هنا...',
+            'sub-opt-ta'
+          );
+          pTa.oninput = () => {
+            itemObj.subPoints[pIdx] = pTa.value;
+            autoGrowTextarea(pTa);
+            if (onChange) onChange();
+          };
+
+          const pDel = document.createElement('button');
+          pDel.type = 'button';
+          pDel.className = 'q-ctrl-btn danger';
+          pDel.textContent = '✕';
+          pDel.onclick = () => {
+            itemObj.subPoints.splice(pIdx, 1);
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+
+          pRow.appendChild(pLbl);
+          pRow.appendChild(pTa);
+          pRow.appendChild(pDel);
+          spList.appendChild(pRow);
+        });
+        spBox.appendChild(spList);
+
+        const addMorePtBtn = document.createElement('button');
+        addMorePtBtn.type = 'button';
+        addMorePtBtn.className = 'btn-outline-sm';
+        addMorePtBtn.style.alignSelf = 'flex-start';
+        addMorePtBtn.textContent = '+ إضافة نقطة أخرى';
+        addMorePtBtn.onclick = () => {
+          itemObj.subPoints.push('');
+          if (onChange) onChange();
+          if (onRerender) onRerender();
+        };
+        spBox.appendChild(addMorePtBtn);
+
+        card.appendChild(spBox);
       }
 
       if (itemObj.subOptions.length > 0) {
@@ -1198,8 +1303,13 @@
   }
 
   function shuffleRichItemInternals(it) {
-    if (it && typeof it === 'object' && Array.isArray(it.subOptions) && it.subOptions.length > 1) {
-      it.subOptions = shuffleArrayDistinct(it.subOptions);
+    if (it && typeof it === 'object') {
+      if (Array.isArray(it.subOptions) && it.subOptions.length > 1) {
+        it.subOptions = shuffleArrayDistinct(it.subOptions);
+      }
+      if (Array.isArray(it.subPoints) && it.subPoints.length > 1) {
+        it.subPoints = shuffleArrayDistinct(it.subPoints);
+      }
     }
     return it;
   }
@@ -1244,7 +1354,7 @@
         }
         if (Array.isArray(q.blocks)) {
           q.blocks.forEach((b) => {
-            if (b && (b.type === 'points' || b.type === 'branches' || b.type === 'mcq') && Array.isArray(b.items)) {
+            if (b && (b.type === 'points' || b.type === 'branches' || b.type === 'mcq' || b.type === 'definitions') && Array.isArray(b.items)) {
               b.items = shuffleArrayDistinct(b.items.map(shuffleRichItemInternals));
             }
           });
@@ -1399,6 +1509,8 @@
         return { type: 'points', items: ['', ''] };
       case 'branches':
         return { type: 'branches', items: ['', ''] };
+      case 'definitions':
+        return { type: 'definitions', items: ['', '', '', ''] };
       case 'mcq':
         return { type: 'mcq', cols: 2, items: ['', '', '', ''] };
       case 'table':
@@ -1537,7 +1649,7 @@
         body.querySelector('button').onclick = () => {
           openEquationModal({ mode: 'editBlock', blockIdx: bIdx, blockType: b.type, initialText: b.text || '' });
         };
-      } else if (b.type === 'points' || b.type === 'branches' || b.type === 'mcq') {
+      } else if (b.type === 'points' || b.type === 'branches' || b.type === 'mcq' || b.type === 'definitions') {
         if (b.type === 'mcq') {
           const colsBar = document.createElement('div');
           colsBar.className = 'q-block-inline-row';
@@ -1563,14 +1675,16 @@
           : window.ExamTemplates.arabicBranchLetters;
         b.items = (b.items || []).map(itemToObj);
         b.items.forEach((itemObj, iIdx) => {
-          const lbl = b.type === 'points'
+          const lbl = (b.type === 'points' || b.type === 'definitions')
             ? `${iIdx + 1}`
             : (branchLettersNow[iIdx] || (iIdx + 1));
           const itemCard = buildEditableItemCard({
             label: lbl,
             itemObj,
-            placeholder: 'اكتب النص هنا... (يمكنك النزول لسطر جديد ↵)',
-            allowSubOptions: b.type !== 'mcq',
+            placeholder: b.type === 'definitions'
+              ? 'اكتب المصطلح / التعريف هنا... (يُعرض بسطر أفقي)'
+              : 'اكتب النص هنا... (يمكنك النزول لسطر جديد ↵)',
+            allowSubOptions: b.type !== 'mcq' && b.type !== 'definitions',
             onDelete: () => {
               b.items.splice(iIdx, 1);
               renderModalBlocks();
@@ -1584,7 +1698,7 @@
         const addBtn = document.createElement('button');
         addBtn.type = 'button';
         addBtn.className = 'btn-outline-sm';
-        addBtn.textContent = '+ إضافة عنصر';
+        addBtn.textContent = b.type === 'definitions' ? '+ إضافة مصطلح / تعريف' : '+ إضافة عنصر';
         addBtn.onclick = () => {
           b.items.push(itemToObj(''));
           renderModalBlocks();
@@ -1951,6 +2065,7 @@
       mcq: 'فقرات الاختيارات المتعددة',
       tf: 'عبارات الصح والخطأ',
       fill: 'جمل الفراغات',
+      definitions: 'المصطلحات / التعاريف (تُعرض على شكل نقاط في سطر أفقي)',
       poetry: 'الأسئلة المطلوبة حول الأبيات',
       quran: 'المطاليب حول الآية أو الحديث',
       passage: 'أسئلة القطعة الخارجية'
@@ -1960,15 +2075,17 @@
     itemsWrap.innerHTML = `
       <label class="field-label" style="margin-top:6px; display:block;">${listTitleMap[type] || 'الفقرات'}</label>
       <div id="dynItemsList" style="display:flex; flex-direction:column; gap:8px; margin:6px 0;"></div>
-      <button type="button" id="btnAddDynItem" class="btn-outline-sm">+ إضافة فقرة / فرع</button>
+      <button type="button" id="btnAddDynItem" class="btn-outline-sm">${type === 'definitions' ? '+ إضافة مصطلح / تعريف' : '+ إضافة فقرة / فرع'}</button>
     `;
     container.appendChild(itemsWrap);
 
     state.modalDynItems = (data.items && data.items.length)
       ? data.items.map(itemToObj)
-      : [itemToObj(''), itemToObj('')];
+      : (type === 'definitions'
+        ? [itemToObj(''), itemToObj(''), itemToObj(''), itemToObj('')]
+        : [itemToObj(''), itemToObj('')]);
 
-    const useBranchLabels = !['mcq', 'tf', 'fill'].includes(type);
+    const useBranchLabels = !['mcq', 'tf', 'fill', 'definitions'].includes(type);
     const isLTRNow = (getCurrentExam() && getCurrentExam().dir === 'ltr');
     const branchLettersNow = isLTRNow
       ? window.ExamTemplates.englishBranchLetters
@@ -1983,8 +2100,10 @@
         const card = buildEditableItemCard({
           label: lbl,
           itemObj,
-          placeholder: 'اكتب نص الفقرة هنا... (يمكنك النزول لسطر جديد ↵)',
-          allowSubOptions: true,
+          placeholder: type === 'definitions'
+            ? 'اكتب المصطلح / التعريف هنا... (مثال: البناء الضوئي)'
+            : 'اكتب نص الفقرة هنا... (يمكنك النزول لسطر جديد ↵)',
+          allowSubOptions: type !== 'definitions',
           extraTaClass: 'dyn-item-input',
           onDelete: () => {
             state.modalDynItems.splice(idx, 1);
@@ -2083,7 +2202,7 @@
     const passageText = $('qPassageText') ? $('qPassageText').value.trim() : '';
     const afterText = $('qAfterText') ? $('qAfterText').value.trim() : '';
     const blocks = JSON.parse(JSON.stringify(state.modalBlocks || [])).map((b) => {
-      if (b && (b.type === 'points' || b.type === 'branches' || b.type === 'mcq') && Array.isArray(b.items)) {
+      if (b && (b.type === 'points' || b.type === 'branches' || b.type === 'mcq' || b.type === 'definitions') && Array.isArray(b.items)) {
         b.items = b.items.map(compactItemForSave).filter(Boolean);
       }
       return b;
@@ -2095,7 +2214,7 @@
       if ((b.text && String(b.text).trim()) || (b.beforeText && String(b.beforeText).trim()) || (b.afterText && String(b.afterText).trim())) return true;
       if (Array.isArray(b.items) && b.items.some((it) => {
         const o = itemToObj(it);
-        return o.text.trim() || o.afterText.trim() || o.subOptions.some((s) => s.trim()) || o.subPoetry.some((l) => l.sadr.trim() || l.ajuz.trim()) || (typeof o.subQuran === 'string' && o.subQuran.trim());
+        return o.text.trim() || o.afterText.trim() || o.subPoints.some((s) => s.trim()) || o.subOptions.some((s) => s.trim()) || o.subPoetry.some((l) => l.sadr.trim() || l.ajuz.trim()) || (typeof o.subQuran === 'string' && o.subQuran.trim());
       })) return true;
       if (Array.isArray(b.lines) && b.lines.some((l) => (l.sadr && l.sadr.trim()) || (l.ajuz && l.ajuz.trim()))) return true;
       if (Array.isArray(b.pairs) && b.pairs.some((p) => (p.a && p.a.trim()) || (p.b && p.b.trim()))) return true;

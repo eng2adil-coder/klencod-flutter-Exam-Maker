@@ -15,6 +15,7 @@ window.ExamTemplates = {
     mcq: 'اختر من متعدد',
     tf: 'صح أم خطأ',
     fill: 'أكمل الفراغات',
+    definitions: 'تعاريف (نقاط أفقية)',
     poetry: 'أبيات شعرية',
     quran: 'آية قرآنية / حديث',
     passage: 'قطعة خارجية',

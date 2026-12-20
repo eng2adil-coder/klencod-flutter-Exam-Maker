@@ -99,6 +99,10 @@ window.ExamRenderer = {
         subOptions: Array.isArray(item.subOptions)
           ? item.subOptions.map((s) => String(s || '')).filter((s) => s.trim() !== '')
           : [],
+        subPointsLayout: item.subPointsLayout || 'vertical',
+        subPoints: Array.isArray(item.subPoints)
+          ? item.subPoints.map((s) => String(s || '')).filter((s) => s.trim() !== '')
+          : [],
         subPoetry: Array.isArray(item.subPoetry)
           ? item.subPoetry
               .map((l) => ({ sadr: String((l && l.sadr) || ''), ajuz: String((l && l.ajuz) || '') }))
@@ -113,6 +117,8 @@ window.ExamRenderer = {
       marks: '',
       subLayout: 'cols-2',
       subOptions: [],
+      subPointsLayout: 'vertical',
+      subPoints: [],
       subPoetry: [],
       subQuran: ''
     };
@@ -164,6 +170,16 @@ window.ExamRenderer = {
     return isLTR ? (mapEn[v] || `Model (${v})`) : (mapAr[v] || `نموذج (${v})`);
   },
 
+  renderSubPointsHTML(norm, fmt) {
+    if (!norm || !norm.subPoints || !norm.subPoints.length) return '';
+    const layout = norm.subPointsLayout || 'vertical';
+    const layoutClass = layout === 'horizontal' ? 'horizontal' : (layout === 'cols-2' ? 'cols-2' : 'vertical');
+    const rows = norm.subPoints
+      .map((pt, idx) => `<div class="paper-sub-point-item"><strong>${idx + 1}-</strong><span>${fmt(pt)}</span></div>`)
+      .join('');
+    return `<div class="paper-sub-points ${layoutClass}">${rows}</div>`;
+  },
+
   renderSubOptionsHTML(norm, labels, fmt) {
     if (!norm || !norm.subOptions || !norm.subOptions.length) return '';
     const layout = norm.subLayout || 'cols-2';
@@ -197,7 +213,7 @@ window.ExamRenderer = {
         const isLTR = labels.markUnit === 'Marks';
         const items = (block.items || [])
           .map((it) => this.normalizeRichItem(it))
-          .filter((it) => it.text.trim() || it.afterText.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
+          .filter((it) => it.text.trim() || it.afterText.trim() || it.subPoints.length || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
         if (!items.length) return '';
         return `<div class="paper-tf-list">${items.map((it, i) => `
           <div class="paper-point-item">
@@ -207,6 +223,7 @@ window.ExamRenderer = {
               ${this.renderSubQuranHTML(it, fmt)}
               ${this.renderSubPoetryHTML(it, fmt)}
               ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
+              ${this.renderSubPointsHTML(it, fmt)}
               ${this.renderSubOptionsHTML(it, labels, fmt)}
             </div>
             ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -218,7 +235,7 @@ window.ExamRenderer = {
         const isLTR = labels.markUnit === 'Marks';
         const items = (block.items || [])
           .map((it) => this.normalizeRichItem(it))
-          .filter((it) => it.text.trim() || it.afterText.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
+          .filter((it) => it.text.trim() || it.afterText.trim() || it.subPoints.length || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
         if (!items.length) return '';
         return `<div class="paper-branches">${items.map((it, i) => `
           <div class="paper-branch-item">
@@ -228,8 +245,24 @@ window.ExamRenderer = {
               ${this.renderSubQuranHTML(it, fmt)}
               ${this.renderSubPoetryHTML(it, fmt)}
               ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
+              ${this.renderSubPointsHTML(it, fmt)}
               ${this.renderSubOptionsHTML(it, labels, fmt)}
             </div>
+            ${this.formatItemMarksHTML(it, isLTR, esc)}
+          </div>
+        `).join('')}</div>`;
+      }
+
+      case 'definitions': {
+        const isLTR = labels.markUnit === 'Marks';
+        const items = (block.items || [])
+          .map((it) => this.normalizeRichItem(it))
+          .filter((it) => it.text.trim());
+        if (!items.length) return '';
+        return `<div class="paper-defs-horizontal">${items.map((it, i) => `
+          <div class="paper-def-item">
+            <strong>${i + 1}-</strong>
+            <span>${fmt(it.text)}</span>
             ${this.formatItemMarksHTML(it, isLTR, esc)}
           </div>
         `).join('')}</div>`;
@@ -239,7 +272,7 @@ window.ExamRenderer = {
         const isLTR = labels.markUnit === 'Marks';
         const items = (block.items || [])
           .map((it) => this.normalizeRichItem(it))
-          .filter((it) => it.text.trim() || it.afterText.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
+          .filter((it) => it.text.trim() || it.afterText.trim() || it.subPoints.length || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
         if (!items.length) return '';
         const cols = block.cols === 4 ? 'cols-4' : 'cols-2';
         return `<div class="paper-mcq-grid ${cols}">${items.map((it, i) => `
@@ -250,6 +283,7 @@ window.ExamRenderer = {
               ${this.renderSubQuranHTML(it, fmt)}
               ${this.renderSubPoetryHTML(it, fmt)}
               ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
+              ${this.renderSubPointsHTML(it, fmt)}
               ${this.renderSubOptionsHTML(it, labels, fmt)}
             </div>
             ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -389,10 +423,19 @@ window.ExamRenderer = {
     if (Array.isArray(q.items) && q.items.length) {
       const normItems = q.items
         .map((it) => this.normalizeRichItem(it))
-        .filter((it) => it.text.trim() || it.afterText.trim() || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
+        .filter((it) => it.text.trim() || it.afterText.trim() || it.subPoints.length || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
       if (normItems.length) {
-        const hasAnySub = normItems.some((it) => it.subOptions.length > 0 || it.subPoetry.length > 0 || it.subQuran.trim() !== '' || it.afterText.trim() !== '');
-        if (q.type === 'mcq' && !hasAnySub) {
+        const hasAnySub = normItems.some((it) => it.subPoints.length > 0 || it.subOptions.length > 0 || it.subPoetry.length > 0 || it.subQuran.trim() !== '' || it.afterText.trim() !== '');
+        if (q.type === 'definitions') {
+          const defs = normItems.map((it, i) => `
+            <div class="paper-def-item">
+              <strong>${i + 1}-</strong>
+              <span>${fmt(it.text)}</span>
+              ${this.formatItemMarksHTML(it, isLTR, esc)}
+            </div>
+          `).join('');
+          bodyHtml += `<div class="paper-defs-horizontal">${defs}</div>`;
+        } else if (q.type === 'mcq' && !hasAnySub) {
           const opts = normItems.map((it, i) => `<div class="paper-point-item"><strong>${i + 1}-</strong><div class="paper-item-content">${fmt(it.text)}</div>${this.formatItemMarksHTML(it, isLTR, esc)}</div>`).join('');
           bodyHtml += `<div class="paper-mcq-grid cols-2">${opts}</div>`;
         } else if (q.type === 'mcq' || q.type === 'tf' || q.type === 'fill') {
@@ -404,6 +447,7 @@ window.ExamRenderer = {
                 ${this.renderSubQuranHTML(it, fmt)}
                 ${this.renderSubPoetryHTML(it, fmt)}
                 ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
+                ${this.renderSubPointsHTML(it, fmt)}
                 ${this.renderSubOptionsHTML(it, labels, fmt)}
               </div>
               ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -421,6 +465,7 @@ window.ExamRenderer = {
                   ${this.renderSubQuranHTML(it, fmt)}
                   ${this.renderSubPoetryHTML(it, fmt)}
                   ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
+                  ${this.renderSubPointsHTML(it, fmt)}
                   ${this.renderSubOptionsHTML(it, labels, fmt)}
                 </div>
                 ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -936,8 +981,15 @@ window.ExamRenderer = {
   .paper-sub-options { display: grid; gap: 4px 14px; margin-top: 4px; padding-inline-start: 6px; }
   .paper-sub-options.cols-2 { grid-template-columns: repeat(2, 1fr); }
   .paper-sub-options.cols-4 { grid-template-columns: repeat(4, 1fr); }
-  .paper-sub-list { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; padding-inline-start: 8px; }
-  .paper-sub-opt-item, .paper-sub-list-item { display: flex; align-items: flex-start; gap: 4px; }
+  .paper-sub-list, .paper-sub-points { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; padding-inline-start: 8px; }
+  .paper-sub-points.horizontal { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+  .paper-sub-points.cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+  .paper-sub-opt-item, .paper-sub-list-item, .paper-sub-point-item { display: flex; align-items: flex-start; gap: 4px; }
+  .paper-sub-points.horizontal .paper-sub-point-item { display: inline-flex; align-items: baseline; max-width: 100%; }
+  .paper-sub-point-item > strong { flex-shrink: 0; }
+  .paper-defs-horizontal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 22px; margin: 4px 0 0; padding-inline-start: 22px; line-height: 1.8; }
+  .paper-def-item { display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%; }
+  .paper-def-item > strong { flex-shrink: 0; }
   .paper-mcq-grid { display: grid; gap: 5px 16px; padding-inline-start: 22px; margin-top: 5px; }
   .paper-mcq-grid.cols-2 { grid-template-columns: 1fr 1fr; }
   .paper-mcq-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
