@@ -172,10 +172,25 @@ window.ExamRenderer = {
     return isLTR ? (mapEn[v] || `Model (${v})`) : (mapAr[v] || `نموذج (${v})`);
   },
 
+  getFontFamilyCss(chosenFont, isLTR) {
+    const f = chosenFont || 'Cairo';
+    if (f === 'Arial') {
+      return "Arial, 'Helvetica Neue', Helvetica, 'Tajawal Offline', 'Cairo Offline', sans-serif";
+    }
+    if (isLTR) {
+      if (f === 'Amiri') return "'Times New Roman', Georgia, 'Amiri', serif";
+      if (f === 'Tajawal') return "'Tajawal', 'Tajawal Offline', Arial, sans-serif";
+      return "'Times New Roman', Georgia, 'Cairo', serif";
+    }
+    if (f === 'Amiri') return "'Amiri', 'Amiri Offline', serif";
+    if (f === 'Tajawal') return "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif";
+    return "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif";
+  },
+
   renderSubPointsHTML(norm, fmt) {
     if (!norm || !norm.subPoints || !norm.subPoints.length) return '';
     const layout = norm.subPointsLayout || 'vertical';
-    const layoutClass = layout === 'horizontal' ? 'horizontal' : (layout === 'cols-2' ? 'cols-2' : 'vertical');
+    const layoutClass = layout === 'horizontal' ? 'horizontal' : (layout === 'cols-3' ? 'cols-3' : (layout === 'cols-2' ? 'cols-2' : 'vertical'));
     const rows = norm.subPoints
       .map((pt, idx) => `<div class="paper-sub-point-item"><strong>${idx + 1}-</strong><span>${fmt(pt)}</span></div>`)
       .join('');
@@ -191,7 +206,7 @@ window.ExamRenderer = {
         .join('');
       return `<div class="paper-sub-list">${rows}</div>`;
     }
-    const colsClass = layout === 'cols-4' ? 'cols-4' : 'cols-2';
+    const colsClass = layout === 'cols-4' ? 'cols-4' : (layout === 'cols-3' ? 'cols-3' : 'cols-2');
     const cells = norm.subOptions
       .map((opt, idx) => `<div class="paper-sub-opt-item"><strong>${labels.branches[idx] || (idx + 1)})</strong><span>${fmt(opt)}</span></div>`)
       .join('');
@@ -279,7 +294,7 @@ window.ExamRenderer = {
           .map((it) => this.normalizeRichItem(it))
           .filter((it) => it.text.trim() || it.afterText.trim() || it.subPoints.length || it.subOptions.length || it.subPoetry.length || it.subQuran.trim());
         if (!items.length) return '';
-        const cols = block.cols === 4 ? 'cols-4' : 'cols-2';
+        const cols = block.cols === 4 ? 'cols-4' : (block.cols === 3 ? 'cols-3' : 'cols-2');
         return `<div class="paper-mcq-grid ${cols}">${items.map((it, i) => `
           <div class="paper-sub-opt-item">
             <strong>${labels.branches[i] || (i + 1)})</strong>
@@ -442,7 +457,8 @@ window.ExamRenderer = {
           bodyHtml += `<div class="paper-defs-horizontal">${defs}</div>`;
         } else if (q.type === 'mcq' && !hasAnySub) {
           const opts = normItems.map((it, i) => `<div class="paper-point-item"><strong>${i + 1}-</strong><div class="paper-item-content">${fmt(it.text)}</div>${this.formatItemMarksHTML(it, isLTR, esc)}</div>`).join('');
-          bodyHtml += `<div class="paper-mcq-grid cols-2">${opts}</div>`;
+          const qCols = q.mcqCols === 4 ? 'cols-4' : (q.mcqCols === 3 ? 'cols-3' : 'cols-2');
+          bodyHtml += `<div class="paper-mcq-grid ${qCols}">${opts}</div>`;
         } else if (q.type === 'mcq' || q.type === 'tf' || q.type === 'fill') {
           const list = normItems.map((it, i) => `
             <div class="paper-point-item">
@@ -626,14 +642,7 @@ window.ExamRenderer = {
     const dirClass = isLTR ? 'ltr' : 'rtl';
     const borderStyle = settings.borderStyle || 'classic';
     const accent = settings.paperAccent || '#111827';
-    const chosenFont = settings.fontFamily || 'Cairo';
-    const fontFam = isLTR
-      ? "'Times New Roman', Georgia, serif"
-      : (chosenFont === 'Amiri'
-        ? "'Amiri', 'Amiri Offline', serif"
-        : (chosenFont === 'Tajawal'
-          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
-          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
+    const fontFam = this.getFontFamilyCss(settings.fontFamily, isLTR);
     const baseFontSize = Number(settings.fontSize) || 14;
     const baseGap = Number(settings.questionGap) || 14;
     const fitOne = settings.previewMode === 'fit1';
@@ -789,14 +798,7 @@ window.ExamRenderer = {
     const dirClass = isLTR ? 'ltr' : 'rtl';
     const borderStyle = settings.borderStyle || 'classic';
     const accent = settings.paperAccent || '#111827';
-    const chosenFont = settings.fontFamily || 'Cairo';
-    const fontFam = isLTR
-      ? "'Times New Roman', Georgia, serif"
-      : (chosenFont === 'Amiri'
-        ? "'Amiri', 'Amiri Offline', serif"
-        : (chosenFont === 'Tajawal'
-          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
-          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
+    const fontFam = this.getFontFamilyCss(settings.fontFamily, isLTR);
     const esc = (t) => window.ExamSymbols.escapeHtml(t);
     const watermarkHtml = settings.watermark && exam.school
       ? `<div class="paper-watermark">${esc(exam.school)}</div>`
@@ -836,14 +838,7 @@ window.ExamRenderer = {
     const labels = this.getLabels(isLTR);
     const borderStyle = settings.borderStyle || 'classic';
     const accent = settings.paperAccent || '#111827';
-    const chosenFont = settings.fontFamily || 'Cairo';
-    const fontFam = isLTR
-      ? "'Times New Roman', Georgia, serif"
-      : (chosenFont === 'Amiri'
-        ? "'Amiri', 'Amiri Offline', serif"
-        : (chosenFont === 'Tajawal'
-          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
-          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
+    const fontFam = this.getFontFamilyCss(settings.fontFamily, isLTR);
     const esc = (t) => window.ExamSymbols.escapeHtml(t);
     const watermarkHtml = settings.watermark && exam.school
       ? `<div class="paper-watermark">${esc(exam.school)}</div>`
@@ -878,30 +873,8 @@ window.ExamRenderer = {
     }).join('');
   },
 
-  // تصدير صفحات A4 المقسّمة تماماً كما تظهر في المعاينة (100% مطابقة للطباعة وPDF مع دعم الخطوط المحلية بدون إنترنت)
-  buildStandaloneHtml(exam, settings) {
-    const res = this.buildPaginatedPages(exam, settings);
-    const isLTR = exam.dir === 'ltr';
-    const dirClass = isLTR ? 'ltr' : 'rtl';
-    const chosenFont = settings.fontFamily || 'Cairo';
-    const selectedFontFam = isLTR
-      ? "'Times New Roman', Georgia, serif"
-      : (chosenFont === 'Amiri'
-        ? "'Amiri', 'Amiri Offline', serif"
-        : (chosenFont === 'Tajawal'
-          ? "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif"
-          : "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif"));
-    return `<!DOCTYPE html>
-<html lang="${isLTR ? 'en' : 'ar'}" dir="${dirClass}">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>${window.ExamSymbols.escapeHtml(exam.docName || exam.examTitle || 'ورقة امتحان')}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800&family=Great+Vibes&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/fonts-offline.css" />
-<style>
+  getStandaloneCss(selectedFontFam) {
+    return `
   @page { size: A4 portrait; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #E5E7EB; font-family: ${selectedFontFam}; line-height: 1.5; }
@@ -985,10 +958,12 @@ window.ExamRenderer = {
   .paper-item-content { flex: 1; min-width: 0; }
   .paper-sub-options { display: grid; gap: 4px 14px; margin-top: 4px; padding-inline-start: 6px; }
   .paper-sub-options.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .paper-sub-options.cols-3 { grid-template-columns: repeat(3, 1fr); }
   .paper-sub-options.cols-4 { grid-template-columns: repeat(4, 1fr); }
   .paper-sub-list, .paper-sub-points { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; padding-inline-start: 8px; }
   .paper-sub-points.horizontal { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
   .paper-sub-points.cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+  .paper-sub-points.cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; }
   .paper-sub-opt-item, .paper-sub-list-item, .paper-sub-point-item { display: flex; align-items: flex-start; gap: 4px; }
   .paper-sub-points.horizontal .paper-sub-point-item { display: inline-flex; align-items: baseline; max-width: 100%; }
   .paper-sub-point-item > strong { flex-shrink: 0; }
@@ -997,6 +972,7 @@ window.ExamRenderer = {
   .paper-def-item > strong { flex-shrink: 0; }
   .paper-mcq-grid { display: grid; gap: 5px 16px; padding-inline-start: 22px; margin-top: 5px; }
   .paper-mcq-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+  .paper-mcq-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
   .paper-mcq-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
   .paper-poetry-table { width: 88%; margin: 6px auto; border-collapse: collapse; font-family: 'Amiri', 'Amiri Offline', serif; font-size: 1.08em; }
   .paper-poetry-table td { width: 47%; text-align: center; padding: 2px 8px; }
@@ -1046,7 +1022,64 @@ window.ExamRenderer = {
     .pages-stack { gap: 0; padding: 0; }
     .a4-paper { box-shadow: none !important; margin: 0 !important; }
   }
-</style>
+`;
+  },
+
+  // تصدير صفحات A4 المقسّمة تماماً كما تظهر في المعاينة (100% مطابقة للطباعة وPDF مع دعم الخطوط المحلية بدون إنترنت)
+  buildStandaloneHtml(exam, settings) {
+    const res = this.buildPaginatedPages(exam, settings);
+    const isLTR = exam.dir === 'ltr';
+    const dirClass = isLTR ? 'ltr' : 'rtl';
+    const selectedFontFam = this.getFontFamilyCss(settings.fontFamily, isLTR);
+    return `<!DOCTYPE html>
+<html lang="${isLTR ? 'en' : 'ar'}" dir="${dirClass}">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${window.ExamSymbols.escapeHtml(exam.docName || exam.examTitle || 'ورقة امتحان')}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800&family=Great+Vibes&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/fonts-offline.css" />
+<style>${this.getStandaloneCss(selectedFontFam)}</style>
+</head>
+<body>
+  <div class="pages-stack">${res.html}</div>
+</body>
+</html>`;
+  },
+
+  buildAllExamsPaginatedPages(exams, settings) {
+    const list = Array.isArray(exams) ? exams : [];
+    if (!list.length) {
+      return { html: '', totalPages: 0, examCount: 0, usedFontSize: Number(settings.fontSize) || 14 };
+    }
+    let totalPages = 0;
+    let lastUsedFont = Number(settings.fontSize) || 14;
+    const chunks = list.map((exam, idx) => {
+      const res = this.buildPaginatedPages(exam, settings);
+      totalPages += res.pages.length;
+      lastUsedFont = res.usedFontSize;
+      const isLastExam = idx === list.length - 1;
+      return isLastExam ? res.html : res.html.replace(/\bis-last-page\b/g, '');
+    });
+    return { html: chunks.join(''), totalPages, examCount: list.length, usedFontSize: lastUsedFont };
+  },
+
+  buildAllExamsStandaloneHtml(exams, settings) {
+    const res = this.buildAllExamsPaginatedPages(exams, settings);
+    const selectedFontFam = this.getFontFamilyCss(settings.fontFamily, false);
+    return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>جميع النماذج الامتحانية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800&family=Great+Vibes&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/fonts-offline.css" />
+<style>${this.getStandaloneCss(selectedFontFam)}</style>
 </head>
 <body>
   <div class="pages-stack">${res.html}</div>

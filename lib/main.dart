@@ -123,6 +123,16 @@ class _ExamWebViewPageState extends State<ExamWebViewPage> {
           }
         };
 
+        window.nativeSavePdf = function(html, filename) {
+          if (window.FlutterBridge) {
+            FlutterBridge.postMessage(JSON.stringify({
+              type: 'savePdf',
+              html: html,
+              filename: filename || 'ExamPaper_A4.pdf'
+            }));
+          }
+        };
+
         window.nativeExportFile = function(filename, content, mimeType, share) {
           if (window.FlutterBridge) {
             FlutterBridge.postMessage(JSON.stringify({
@@ -183,6 +193,23 @@ class _ExamWebViewPageState extends State<ExamWebViewPage> {
           'html': html,
           'title': title,
         });
+      } else if (type == 'savePdf') {
+        final html = data['html'] as String? ?? '';
+        final filename = data['filename'] as String? ?? 'ExamPaper_A4.pdf';
+        final savedPath = await _nativeChannel.invokeMethod<String>('savePdf', {
+          'html': html,
+          'filename': filename,
+        });
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'تم حفظ ملف PDF في: ${savedPath ?? "Downloads/ExamMaker"}',
+              textDirection: TextDirection.rtl,
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
       } else if (type == 'export') {
         final filename = data['filename'] as String? ?? 'exam.html';
         final content = data['content'] as String? ?? '';

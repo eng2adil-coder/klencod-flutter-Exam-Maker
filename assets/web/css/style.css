@@ -559,6 +559,14 @@ html, body {
   border-radius: 9px;
 }
 
+.btn-success-sm {
+  background: var(--success);
+  color: #FFFFFF;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  border-radius: 9px;
+}
+
 .btn-secondary-sm {
   background: var(--primary-soft);
   color: var(--primary);
@@ -1358,6 +1366,51 @@ body.dark-mode .paper-viewport {
   margin-top: 10px;
 }
 
+.preview-scope-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.live-preview-card {
+  margin-top: 14px;
+  padding: 12px;
+}
+
+.live-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.live-preview-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-preview-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.inline-paper-viewport {
+  max-height: 460px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
 .preview-top-controls {
   display: flex;
   align-items: center;
@@ -1726,7 +1779,7 @@ body.dark-mode .paper-viewport {
 .a4-paper.ltr {
   direction: ltr;
   text-align: left;
-  font-family: 'Times New Roman', Georgia, 'Cairo', serif !important;
+  font-family: 'Times New Roman', Georgia, 'Cairo', serif;
 }
 
 .a4-paper.rtl {
@@ -2000,6 +2053,7 @@ body.dark-mode .paper-viewport {
 }
 
 .paper-sub-options.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.paper-sub-options.cols-3 { grid-template-columns: repeat(3, 1fr); }
 .paper-sub-options.cols-4 { grid-template-columns: repeat(4, 1fr); }
 
 .paper-sub-list,
@@ -2022,6 +2076,12 @@ body.dark-mode .paper-viewport {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 4px 14px;
+}
+
+.paper-sub-points.cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px 12px;
 }
 
 .paper-sub-opt-item,
@@ -2071,6 +2131,7 @@ body.dark-mode .paper-viewport {
 }
 
 .paper-mcq-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.paper-mcq-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
 .paper-mcq-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
 
 .paper-poetry-table {
@@ -3062,6 +3123,32 @@ body.dark-mode .paper-viewport {
 }
 
 .home-create-btn:active {
+  transform: scale(0.98);
+}
+
+.home-import-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 310px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 9px 18px;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.14s ease;
+}
+
+.home-import-btn:active {
+  background: rgba(255, 255, 255, 0.24);
   transform: scale(0.98);
 }
 

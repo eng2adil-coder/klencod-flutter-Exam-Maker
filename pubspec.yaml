@@ -1,7 +1,7 @@
 name: exam_maker_arabic
 description: "صانع الأسئلة الامتحانية - Exam Maker v18"
 publish_to: 'none'
-version: 18.15.1+34
+version: 18.16.0+35
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

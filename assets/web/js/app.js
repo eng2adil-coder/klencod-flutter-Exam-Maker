@@ -10,6 +10,7 @@
     searchQuery: '',
     sortDesc: true,
     zoomMode: 'fit', // fit | number (0.35 .. 1.4)
+    previewScope: 'current', // current | all
     editingQuestionId: null,
     editingSectionId: null,
     secResetNumbering: false,
@@ -674,6 +675,7 @@
             <button type="button" class="mini-pill ${itemObj.subPointsLayout === 'vertical' ? 'active' : ''}" data-splay="vertical">عمودي (1، 2)</button>
             <button type="button" class="mini-pill ${itemObj.subPointsLayout === 'horizontal' ? 'active' : ''}" data-splay="horizontal">أفقي (سطر واحد)</button>
             <button type="button" class="mini-pill ${itemObj.subPointsLayout === 'cols-2' ? 'active' : ''}" data-splay="cols-2">عمودان</button>
+            <button type="button" class="mini-pill ${itemObj.subPointsLayout === 'cols-3' ? 'active' : ''}" data-splay="cols-3">3 أعمدة</button>
           </div>
           <button type="button" class="q-ctrl-btn danger" data-spact="clearSubPts" title="إزالة جميع النقاط">✕</button>
         `;
@@ -754,6 +756,7 @@
           <div class="sub-opts-pills">
             <span class="field-label" style="font-size:11.5px;">خيارات فرعية:</span>
             <button type="button" class="mini-pill ${itemObj.subLayout === 'cols-2' ? 'active' : ''}" data-slay="cols-2">عمودان (أ، ب)</button>
+            <button type="button" class="mini-pill ${itemObj.subLayout === 'cols-3' ? 'active' : ''}" data-slay="cols-3">3 أعمدة</button>
             <button type="button" class="mini-pill ${itemObj.subLayout === 'cols-4' ? 'active' : ''}" data-slay="cols-4">4 أعمدة</button>
             <button type="button" class="mini-pill ${itemObj.subLayout === 'list' ? 'active' : ''}" data-slay="list">نقاط (1، 2)</button>
           </div>
@@ -984,7 +987,7 @@
       renderEditor();
     }
     if (view === 'preview') {
-      if (!getCurrentExam()) createNewExam();
+      if (state.previewScope !== 'all' && !getCurrentExam()) createNewExam();
       renderPreview();
     }
     if (view === 'settings') renderSettings();
@@ -1538,6 +1541,7 @@
         }
       };
     });
+    scheduleInlinePreview();
   }
 
   // ==================== إدارة الكتل الـ 13 داخل السؤال ====================
@@ -1699,7 +1703,8 @@
           colsBar.className = 'q-block-inline-row';
           colsBar.innerHTML = `
             <span class="field-label">ترتيب الخيارات:</span>
-            <button type="button" class="mini-pill ${b.cols !== 4 ? 'active' : ''}" data-cols="2">عمودان (2)</button>
+            <button type="button" class="mini-pill ${(!b.cols || b.cols === 2 || (b.cols !== 3 && b.cols !== 4)) ? 'active' : ''}" data-cols="2">عمودان (2)</button>
+            <button type="button" class="mini-pill ${b.cols === 3 ? 'active' : ''}" data-cols="3">ثلاثة أعمدة (3)</button>
             <button type="button" class="mini-pill ${b.cols === 4 ? 'active' : ''}" data-cols="4">أربعة أعمدة (4)</button>
           `;
           colsBar.querySelectorAll('[data-cols]').forEach((cb) => {
@@ -2914,11 +2919,69 @@
     $('zoomLabel').textContent = state.zoomMode === 'fit' ? 'ملائمة' : `${Math.round(scale * 100)}%`;
   }
 
-  function renderPreview() {
-    const exam = getCurrentExam();
-    if (!exam) return;
+  let inlinePreviewTimer = null;
 
+  function updateInlinePaperScale() {
+    const viewport = $('inlinePaperViewport');
+    const wrapper = $('inlinePaperScaleWrapper');
+    const stack = $('inlinePagesStack');
+    if (!viewport || !wrapper || !stack) return;
+
+    const availW = Math.max(220, viewport.clientWidth - 16);
+    const scale = Math.min(1, availW / 794);
+    wrapper.style.transform = `scale(${scale})`;
+    const stackHeight = stack.offsetHeight || 1123;
+    wrapper.style.height = `${stackHeight * scale}px`;
+  }
+
+  function renderInlinePreview() {
+    const exam = getCurrentExam();
+    const stack = $('inlinePagesStack');
+    if (!exam || !stack) return;
+
+    const res = window.ExamRenderer.buildPaginatedPages(exam, state.settings);
+    stack.innerHTML = res.html;
+
+    const badge = $('inlinePreviewBadge');
+    if (badge) {
+      const mode = state.settings.previewMode || 'multi';
+      const count = res.pages.length;
+      if (mode === 'twoUp') {
+        badge.textContent = `نسختان A4 (خط ${res.usedFontSize}px)`;
+      } else if (mode === 'fit1') {
+        badge.textContent = `صفحة واحدة (خط ${res.usedFontSize}px)`;
+      } else {
+        badge.textContent = count === 1 ? 'صفحة واحدة A4' : `${count} صفحات A4`;
+      }
+    }
+
+    requestAnimationFrame(updateInlinePaperScale);
+  }
+
+  function scheduleInlinePreview() {
+    clearTimeout(inlinePreviewTimer);
+    inlinePreviewTimer = setTimeout(() => {
+      if (state.view === 'editor' && state.editorTab === 'questions') {
+        renderInlinePreview();
+      }
+    }, 60);
+  }
+
+  function getSortedExamsForPreview() {
+    return state.sortDesc ? [...state.exams] : [...state.exams].reverse();
+  }
+
+  function renderPreview() {
+    const scope = state.previewScope === 'all' ? 'all' : 'current';
     const mode = state.settings.previewMode || 'multi';
+
+    document.querySelectorAll('[data-preview-scope]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.previewScope === scope);
+    });
+    if ($('previewAllCount')) {
+      $('previewAllCount').textContent = String(state.exams.length);
+    }
+
     document.querySelectorAll('[data-preview-mode]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.previewMode === mode);
     });
@@ -2927,11 +2990,31 @@
       btn.classList.toggle('active', btn.dataset.quickBorder === state.settings.borderStyle);
     });
 
+    const badge = $('previewPageBadge');
+    if (scope === 'all') {
+      const sorted = getSortedExamsForPreview();
+      if (!sorted.length) {
+        $('pagesStack').innerHTML = '<div class="empty-state" style="background:#fff;padding:28px;border-radius:12px;margin:20px;color:#374151;text-align:center;">لا توجد نماذج محفوظة للمعاينة بعد.</div>';
+        if (badge) badge.textContent = '0 نموذج';
+        requestAnimationFrame(updatePaperScale);
+        return;
+      }
+      const res = window.ExamRenderer.buildAllExamsPaginatedPages(sorted, state.settings);
+      $('pagesStack').innerHTML = res.html;
+      if (badge) {
+        badge.textContent = `${res.examCount} نموذج • ${res.totalPages} صفحة A4`;
+      }
+      requestAnimationFrame(updatePaperScale);
+      return;
+    }
+
+    const exam = getCurrentExam();
+    if (!exam) return;
+
     const res = window.ExamRenderer.buildPaginatedPages(exam, state.settings);
     $('pagesStack').innerHTML = res.html;
 
     const count = res.pages.length;
-    const badge = $('previewPageBadge');
     if (badge) {
       if (mode === 'twoUp') {
         badge.textContent = `نسختان A4 مع خط قص (خط ${res.usedFontSize}px)`;
@@ -3042,7 +3125,17 @@
       t.onclick = () => setEditorTab(t.dataset.editorTab);
     });
     $('btnGoToQuestions').onclick = () => setEditorTab('questions');
-    $('btnPreviewFromEditor').onclick = () => navigate('preview');
+    $('btnPreviewFromEditor').onclick = () => { state.previewScope = 'current'; navigate('preview'); };
+    if ($('btnExpandInlinePreview')) {
+      $('btnExpandInlinePreview').onclick = () => { state.previewScope = 'current'; navigate('preview'); };
+    }
+    if ($('btnPreviewAllExams')) {
+      $('btnPreviewAllExams').onclick = () => {
+        if (!state.exams.length) return showToast('لا توجد نماذج محفوظة للمعاينة');
+        state.previewScope = 'all';
+        navigate('preview');
+      };
+    }
     $('btnAddQuestion').onclick = () => openQuestionModal(null);
     if ($('btnAddSection')) {
       $('btnAddSection').onclick = () => openSectionModal(null);
@@ -3413,7 +3506,14 @@
     $('btnCancelQuestion').onclick = closeQuestionModal;
     $('btnSaveQuestion').onclick = saveQuestionFromModal;
 
-    // شريط معاينة A4 (وضع الصفحات + الإطار + التكبير)
+    // شريط معاينة A4 (نطاق المعاينة + وضع الصفحات + الإطار + التكبير)
+    document.querySelectorAll('[data-preview-scope]').forEach((btn) => {
+      btn.onclick = () => {
+        state.previewScope = btn.dataset.previewScope === 'all' ? 'all' : 'current';
+        renderPreview();
+      };
+    });
+
     document.querySelectorAll('[data-preview-mode]').forEach((btn) => {
       btn.onclick = () => {
         state.settings.previewMode = btn.dataset.previewMode;
@@ -3561,7 +3661,7 @@
     };
 
     $('btnResetSamples').onclick = () => {
-      showConfirm('هل تريد استعادة النماذج الافتراضية للمواد الست؟', () => {
+      showConfirm('هل تريد استعادة النماذج الافتراضية للمواد السبع؟', () => {
         state.exams = window.ExamStorage.resetToSamples();
         state.currentExamId = state.exams[0] ? state.exams[0].id : null;
         renderHistory();
@@ -4007,35 +4107,72 @@
     }
 
     // ===== الربط الأصلي مع أندرويد (طباعة / تصدير / مشاركة / صور / نسخ احتياطي) =====
-    $('btnPrintPdf').onclick = () => {
+    const buildPreviewPayload = (ext) => {
+      if (state.previewScope === 'all') {
+        const sorted = getSortedExamsForPreview();
+        if (!sorted.length) {
+          showToast('لا توجد نماذج محفوظة');
+          return null;
+        }
+        return {
+          html: window.ExamRenderer.buildAllExamsStandaloneHtml(sorted, state.settings),
+          title: 'All_Exams_A4',
+          fname: `All_Exams_A4.${ext}`
+        };
+      }
       const exam = getCurrentExam();
-      if (!exam) return;
-      const html = window.ExamRenderer.buildStandaloneHtml(exam, state.settings);
+      if (!exam) return null;
       const title = exam.docName || exam.examTitle || 'ExamPaper_A4';
+      const safeBase = title.replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_') || 'ExamPaper_A4';
+      return {
+        html: window.ExamRenderer.buildStandaloneHtml(exam, state.settings),
+        title,
+        fname: `${safeBase}.${ext}`
+      };
+    };
+
+    $('btnPrintPdf').onclick = () => {
+      const payload = buildPreviewPayload('pdf');
+      if (!payload) return;
       if (window.nativePrintHtml) {
         showToast('جاري تجهيز ورقة A4 للطباعة / PDF...');
-        window.nativePrintHtml(html, title);
+        window.nativePrintHtml(payload.html, payload.title);
       } else if (window.FlutterBridge && typeof window.FlutterBridge.postMessage === 'function') {
         showToast('جاري تجهيز ورقة A4 للطباعة / PDF...');
-        window.FlutterBridge.postMessage(JSON.stringify({ type: 'print', html, title }));
+        window.FlutterBridge.postMessage(JSON.stringify({ type: 'print', html: payload.html, title: payload.title }));
       } else {
         window.print();
       }
     };
 
+    if ($('btnSavePdf')) {
+      $('btnSavePdf').onclick = () => {
+        const payload = buildPreviewPayload('pdf');
+        if (!payload) return;
+        if (window.nativeSavePdf) {
+          showToast('جاري حفظ ملف PDF مباشرة...');
+          window.nativeSavePdf(payload.html, payload.fname);
+        } else if (window.FlutterBridge && typeof window.FlutterBridge.postMessage === 'function') {
+          showToast('جاري حفظ ملف PDF مباشرة...');
+          window.FlutterBridge.postMessage(JSON.stringify({ type: 'savePdf', html: payload.html, filename: payload.fname }));
+        } else {
+          showToast('الحفظ المباشر متاح داخل تطبيق أندرويد، سيتم فتح نافذة الطباعة');
+          window.print();
+        }
+      };
+    }
+
     $('btnExportHtml').onclick = () => {
-      const exam = getCurrentExam();
-      if (!exam) return;
-      const html = window.ExamRenderer.buildStandaloneHtml(exam, state.settings);
-      const fname = `${(exam.docName || 'exam').replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_')}.html`;
+      const payload = buildPreviewPayload('html');
+      if (!payload) return;
       if (window.nativeExportFile) {
-        window.nativeExportFile(fname, html, 'text/html', false);
+        window.nativeExportFile(payload.fname, payload.html, 'text/html', false);
       } else {
-        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const blob = new Blob([payload.html], { type: 'text/html;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = fname;
+        a.download = payload.fname;
         a.click();
         URL.revokeObjectURL(url);
         showToast('تم تصدير ورقة الامتحان');
@@ -4044,12 +4181,10 @@
 
     if ($('btnSharePaper')) {
       $('btnSharePaper').onclick = () => {
-        const exam = getCurrentExam();
-        if (!exam) return;
-        const html = window.ExamRenderer.buildStandaloneHtml(exam, state.settings);
-        const fname = `${(exam.docName || 'exam').replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_')}.html`;
+        const payload = buildPreviewPayload('html');
+        if (!payload) return;
         if (window.nativeExportFile) {
-          window.nativeExportFile(fname, html, 'text/html', true);
+          window.nativeExportFile(payload.fname, payload.html, 'text/html', true);
         } else {
           showToast('المشاركة متاحة داخل تطبيق الأندرويد');
         }
@@ -4117,6 +4252,7 @@
 
     window.addEventListener('resize', () => {
       if (state.view === 'preview') updatePaperScale();
+      if (state.view === 'editor' && state.editorTab === 'questions') updateInlinePaperScale();
     });
   }
 
