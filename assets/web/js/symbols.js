@@ -18,8 +18,11 @@ window.ExamSymbols = {
       { label: '|x| مطلق', insert: '[abs:x]' },
       { label: 'AB⃗ متجه', insert: '[vec:AB]' },
       { label: 'AB̅ قطعة', insert: '[bar:AB]' },
-      { label: 'مصفوفة', insert: '[matrix:a,b;c,d]' },
-      { label: 'محدد |A|', insert: '[det:a,b;c,d]' },
+      { label: 'مصفوفة 2×2', insert: '[matrix:a,b;c,d]' },
+      { label: 'مصفوفة 3×3', insert: '[matrix:a,b,c;d,e,f;g,h,i]' },
+      { label: 'محدد 2×2', insert: '[det:a,b;c,d]' },
+      { label: 'محدد 3×3', insert: '[det:a,b,c;d,e,f;g,h,i]' },
+      { label: 'نظام { }', insert: '[sys:2x + y = 5;x - y = 1]' },
       { label: 'π', insert: 'π' },
       { label: 'θ', insert: 'θ' },
       { label: '∞', insert: '∞' },
@@ -295,7 +298,11 @@ window.ExamSymbols = {
       { title: 'التباديل', formula: '[perm:n|r] = [frac:n!|(n - r)!]' },
       { title: 'مجموع متسلسلة', formula: '[sum:i=1|n|a_[i]]' },
       { title: 'مصفوفة 2×2', formula: 'A = [matrix:a,b;c,d]' },
-      { title: 'محدد 2×2', formula: '[det:a,b;c,d] = ad - bc' }
+      { title: 'مصفوفة 3×3', formula: 'A = [matrix:a,b,c;d,e,f;g,h,i]' },
+      { title: 'محدد 2×2', formula: '[det:a,b;c,d] = ad - bc' },
+      { title: 'محدد 3×3', formula: '[det:a,b,c;d,e,f;g,h,i]' },
+      { title: 'نظام معادلتين (الثالث المتوسط)', formula: '[sys:2x + y = 5;x - y = 1]' },
+      { title: 'دالة شطرية (السادس الإعدادي)', formula: 'f(x) = [sys:x² + 1 , x ≥ 0;2x - 1 , x < 0]' }
     ],
     physics: [
       { title: 'قانون نيوتن الثاني', formula: '[vec:F] = m · [vec:a]' },
@@ -401,23 +408,52 @@ window.ExamSymbols = {
       html = html.replace(/\[lim:([^|\[\]]+)\|([^\[\]]+)\]/g, function (_, cond, expr) {
         return '<span class="math-op-wrap"><span class="math-op-col"><span>lim</span><sub>' + cond + '</sub></span><span style="margin-left:4px;">' + expr + '</span></span>';
       });
+      var splitSafe = function (str, delim) {
+        var out = [];
+        var cur = '';
+        var inTag = false;
+        for (var idx = 0; idx < str.length; idx++) {
+          var ch = str[idx];
+          if (ch === '<') { inTag = true; cur += ch; continue; }
+          if (ch === '>') { inTag = false; cur += ch; continue; }
+          if (!inTag && ch === delim) {
+            if (delim === ';' && /&[a-zA-Z0-9#]{1,10}$/.test(cur)) {
+              cur += ch;
+              continue;
+            }
+            out.push(cur);
+            cur = '';
+            continue;
+          }
+          cur += ch;
+        }
+        out.push(cur);
+        return out;
+      };
       html = html.replace(/\[matrix:([^\[\]]+)\]/g, function (_, raw) {
-        var rows = raw.split(';').map(function (r) {
-          var cells = r.split(',').map(function (c) {
+        var rows = splitSafe(raw, ';').map(function (r) {
+          var cells = splitSafe(r, ',').map(function (c) {
             return '<td style="padding:1px 6px;text-align:center;">' + c.trim() + '</td>';
           }).join('');
           return '<tr>' + cells + '</tr>';
         }).join('');
-        return '<table class="math-matrix">' + rows + '</table>';
+        return '<span class="math-matrix-wrap"><span class="math-bracket-l"></span><table class="math-matrix">' + rows + '</table><span class="math-bracket-r"></span></span>';
       });
       html = html.replace(/\[det:([^\[\]]+)\]/g, function (_, raw) {
-        var rows = raw.split(';').map(function (r) {
-          var cells = r.split(',').map(function (c) {
+        var rows = splitSafe(raw, ';').map(function (r) {
+          var cells = splitSafe(r, ',').map(function (c) {
             return '<td style="padding:1px 6px;text-align:center;">' + c.trim() + '</td>';
           }).join('');
           return '<tr>' + cells + '</tr>';
         }).join('');
         return '<table class="math-det">' + rows + '</table>';
+      });
+      html = html.replace(/\[sys:([^\[\]]+)\]/g, function (_, raw) {
+        var rows = splitSafe(raw, ';').map(function (r) {
+          return '<span class="math-sys-row">' + r.trim() + '</span>';
+        }).join('');
+        var brace = '<svg class="math-sys-brace" viewBox="0 0 14 100" preserveAspectRatio="none" aria-hidden="true"><path d="M12,2 C6,2 6,8 6,16 L6,38 C6,45 3,49 1,50 C3,51 6,55 6,62 L6,84 C6,92 6,98 12,98" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+        return '<span class="math-sys-wrap">' + brace + '<span class="math-sys-rows">' + rows + '</span></span>';
       });
       html = html.replace(/\[arrow:([^|\[\]]*)\|([^\[\]]*)\]/g, function (_, top, bot) {
         return '<span class="chem-arrow"><span class="above">' + top + '</span><span class="arrow-shaft">───→</span><span class="below">' + bot + '</span></span>';

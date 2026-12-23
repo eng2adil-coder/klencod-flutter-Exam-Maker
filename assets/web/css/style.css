@@ -2310,6 +2310,32 @@ body.dark-mode .paper-viewport {
   font-size: 1.3em;
 }
 
+.math-matrix-wrap {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  direction: ltr;
+  margin: 0 4px;
+}
+
+.math-bracket-l,
+.math-bracket-r {
+  width: 5px;
+  flex-shrink: 0;
+  border-top: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+}
+
+.math-bracket-l {
+  border-left: 1.8px solid currentColor;
+  margin-right: 2px;
+}
+
+.math-bracket-r {
+  border-right: 1.8px solid currentColor;
+  margin-left: 2px;
+}
+
 .math-matrix {
   display: inline-table;
   vertical-align: middle;
@@ -2319,6 +2345,41 @@ body.dark-mode .paper-viewport {
   margin: 0 4px;
   direction: ltr;
   border-collapse: collapse;
+}
+
+.math-matrix-wrap .math-matrix {
+  border: none;
+  border-radius: 0;
+  margin: 0;
+}
+
+.math-sys-wrap {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  direction: ltr;
+  margin: 0 4px;
+}
+
+.math-sys-brace {
+  width: 11px;
+  flex-shrink: 0;
+  margin-right: 4px;
+  overflow: visible;
+}
+
+.math-sys-rows {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  text-align: left;
+  line-height: 1.45;
+  padding: 2px 2px;
+}
+
+.math-sys-row {
+  white-space: nowrap;
 }
 
 .chem-arrow {
@@ -2993,16 +3054,72 @@ body.dark-mode .paper-viewport {
   flex: 1;
 }
 
+.eq-mat-size-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
 .eq-matrix-inputs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   max-width: 260px;
-  margin: 0 auto 4px;
-  padding: 8px 12px;
+  margin: 0 auto 8px;
+  padding: 10px 12px;
+  direction: ltr;
+  position: relative;
   border-left: 2.5px solid var(--text);
   border-right: 2.5px solid var(--text);
-  border-radius: 6px;
+  border-radius: 2px;
+}
+
+.eq-matrix-inputs.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+  max-width: 340px;
+  gap: 6px;
+}
+
+.eq-matrix-inputs.is-matrix::before,
+.eq-matrix-inputs.is-matrix::after {
+  content: '';
+  position: absolute;
+  left: -2.5px;
+  right: -2.5px;
+  height: 7px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--text), var(--text)) left top / 9px 2.2px no-repeat,
+    linear-gradient(var(--text), var(--text)) right top / 9px 2.2px no-repeat;
+}
+
+.eq-matrix-inputs.is-matrix::before {
+  top: 0;
+}
+
+.eq-matrix-inputs.is-matrix::after {
+  bottom: 0;
+  background:
+    linear-gradient(var(--text), var(--text)) left bottom / 9px 2.2px no-repeat,
+    linear-gradient(var(--text), var(--text)) right bottom / 9px 2.2px no-repeat;
+}
+
+.eq-matrix-inputs.is-det {
+  border-radius: 0;
+}
+
+.eq-sys-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0 auto 8px;
+  padding: 6px 0 6px 12px;
+  border-left: 3px solid var(--text);
+  border-radius: 10px 0 0 10px;
+  direction: ltr;
 }
 
 .eq-advanced-wrap {
@@ -3439,10 +3556,11 @@ body.dark-mode .eq-iraq-title {
 .math-det {
   display: inline-table;
   vertical-align: middle;
+  direction: ltr;
   border-collapse: collapse;
-  border-left: 1.6px solid currentColor;
-  border-right: 1.6px solid currentColor;
-  margin: 0 3px;
+  border-left: 1.8px solid currentColor;
+  border-right: 1.8px solid currentColor;
+  margin: 0 4px;
 }
 
 .math-abs {

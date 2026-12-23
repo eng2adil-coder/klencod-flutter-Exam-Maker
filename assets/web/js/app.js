@@ -26,6 +26,9 @@
     eqCalcMode: 'int',
     eqSpecMode: 'log',
     eqMatMode: 'matrix',
+    eqMatSize: '2x2',
+    eqSysMode: 'eq',
+    eqSysRows: 2,
     eqChemMode: 'arrow',
     eqTokens: [],
     eqHistory: [],
@@ -993,6 +996,7 @@
     if (res && res.ok === false) {
       showToast('تنبيه: مساحة التخزين ممتلئة — يفضّل تصدير نسخة احتياطية أو تقليل حجم الصور');
     }
+    scheduleInlinePreview();
   }
 
   function compressImageDataUrl(dataUrl, callback, maxDim = 1200, quality = 0.85) {
@@ -2149,8 +2153,20 @@
           openEquationModal({ mode: 'cursor', blockType: 'equation', initialTab: 'calculus' });
           return;
         }
-        if (ins.startsWith('[matrix:')) {
-          openEquationModal({ mode: 'cursor', blockType: 'equation', initialTab: 'matrix' });
+        if (ins.startsWith('[matrix:') || ins.startsWith('[det:')) {
+          var isDetSym = ins.startsWith('[det:');
+          var is3x3Sym = ins.split(';').length >= 3;
+          openEquationModal({
+            mode: 'cursor',
+            blockType: 'equation',
+            initialTab: 'matrix',
+            matMode: isDetSym ? 'det' : 'matrix',
+            matSize: is3x3Sym ? '3x3' : '2x2'
+          });
+          return;
+        }
+        if (ins.startsWith('[sys:')) {
+          openEquationModal({ mode: 'cursor', blockType: 'equation', initialTab: 'system' });
           return;
         }
         const target = state.lastFocusedInput && document.body.contains(state.lastFocusedInput)
@@ -2612,13 +2628,34 @@
         return '[' + state.eqSpecMode + ':' + (sa || 'n') + '|' + (sb || 'r') + ']';
       }
     } else if (state.activeEqBuilder === 'matrix') {
-      var a = ($('eqMat00') ? $('eqMat00').value : '').trim();
-      var b = ($('eqMat01') ? $('eqMat01').value : '').trim();
-      var c = ($('eqMat10') ? $('eqMat10').value : '').trim();
-      var d = ($('eqMat11') ? $('eqMat11').value : '').trim();
-      if (a || b || c || d) {
+      var dims = getMatrixDims(state.eqMatSize);
+      var rowsOut = [];
+      var hasAny = false;
+      for (var mr = 0; mr < dims.rows; mr++) {
+        var rowVals = [];
+        for (var mc = 0; mc < dims.cols; mc++) {
+          var cellEl = $('eqMat' + mr + mc);
+          var v = cellEl ? cellEl.value.trim() : '';
+          if (v) hasAny = true;
+          rowVals.push(v || '0');
+        }
+        rowsOut.push(rowVals.join(','));
+      }
+      if (hasAny) {
         var tag = state.eqMatMode === 'det' ? 'det' : 'matrix';
-        return '[' + tag + ':' + (a || '0') + ',' + (b || '0') + ';' + (c || '0') + ',' + (d || '0') + ']';
+        return '[' + tag + ':' + rowsOut.join(';') + ']';
+      }
+    } else if (state.activeEqBuilder === 'system') {
+      var sCount = state.eqSysRows === 3 ? 3 : 2;
+      var sRows = [];
+      for (var sr = 0; sr < sCount; sr++) {
+        var sEl = $('eqSysRow' + sr);
+        var sv = sEl ? sEl.value.trim() : '';
+        if (sv) sRows.push(sv);
+      }
+      if (sRows.length) {
+        var pref = (state.eqSysMode === 'piecewise' && $('eqSysPrefix')) ? $('eqSysPrefix').value.trim() : '';
+        return (pref ? (pref + ' ') : '') + '[sys:' + sRows.join(';') + ']';
       }
     } else if (state.activeEqBuilder === 'chem') {
       if (state.eqChemMode === 'iso') {
@@ -2638,15 +2675,86 @@
     return '';
   }
 
+  function getMatrixDims(sizeKey) {
+    if (sizeKey === '3x3') return { rows: 3, cols: 3 };
+    if (sizeKey === '2x3') return { rows: 2, cols: 3 };
+    if (sizeKey === '3x2') return { rows: 3, cols: 2 };
+    return { rows: 2, cols: 2 };
+  }
+
+  function renderMatrixInputs(preserveValues) {
+    var box = $('eqMatrixInputs');
+    if (!box) return;
+    var saved = {};
+    if (preserveValues) {
+      box.querySelectorAll('input[data-mr][data-mc]').forEach(function (inp) {
+        saved[inp.dataset.mr + '_' + inp.dataset.mc] = inp.value;
+      });
+    }
+    var isDet = state.eqMatMode === 'det';
+    if (isDet && (state.eqMatSize === '2x3' || state.eqMatSize === '3x2')) {
+      state.eqMatSize = '3x3';
+    }
+    document.querySelectorAll('[data-mat-mode]').forEach(function (x) {
+      x.classList.toggle('active', x.dataset.matMode === state.eqMatMode);
+    });
+    document.querySelectorAll('[data-mat-size]').forEach(function (btn) {
+      var sz = btn.dataset.matSize;
+      var nonSquare = (sz === '2x3' || sz === '3x2');
+      btn.classList.toggle('hidden', isDet && nonSquare);
+      btn.classList.toggle('active', sz === state.eqMatSize);
+    });
+
+    var dims = getMatrixDims(state.eqMatSize);
+    var placeholders = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+    box.classList.toggle('cols-3', dims.cols === 3);
+    box.classList.toggle('cols-2', dims.cols !== 3);
+    box.classList.toggle('is-det', isDet);
+    box.classList.toggle('is-matrix', !isDet);
+
+    var html = '';
+    var pIdx = 0;
+    for (var r = 0; r < dims.rows; r++) {
+      for (var c = 0; c < dims.cols; c++) {
+        var ph = placeholders[pIdx++] || ('a' + (r + 1) + (c + 1));
+        var val = preserveValues ? (saved[r + '_' + c] || '') : '';
+        html += '<input type="text" id="eqMat' + r + c + '" class="input eq-slot-input" dir="ltr" data-mr="' + r + '" data-mc="' + c + '" placeholder="' + ph + '" value="' + esc(val) + '" />';
+      }
+    }
+    box.innerHTML = html;
+    box.querySelectorAll('input').forEach(function (el) {
+      el.onfocus = function () { state.eqActiveSlotInput = el; };
+      el.oninput = updateEqPreview;
+    });
+  }
+
+  function updateSystemPanelUI() {
+    var isPw = state.eqSysMode === 'piecewise';
+    document.querySelectorAll('[data-sys-mode]').forEach(function (x) {
+      x.classList.toggle('active', x.dataset.sysMode === state.eqSysMode);
+    });
+    document.querySelectorAll('[data-sys-rows]').forEach(function (x) {
+      x.classList.toggle('active', Number(x.dataset.sysRows) === state.eqSysRows);
+    });
+    if ($('eqSysPrefixGroup')) $('eqSysPrefixGroup').classList.toggle('hidden', !isPw);
+    if ($('eqSysRow2')) $('eqSysRow2').classList.toggle('hidden', state.eqSysRows !== 3);
+    if ($('eqSysRow0')) $('eqSysRow0').placeholder = isPw ? 'الشطر 1 — مثال: x² + 1 , x ≥ 0' : 'السطر 1 — مثال: 2x + y = 5';
+    if ($('eqSysRow1')) $('eqSysRow1').placeholder = isPw ? 'الشطر 2 — مثال: 2x - 1 , x < 0' : 'السطر 2 — مثال: x - y = 1';
+    if ($('eqSysRow2')) $('eqSysRow2').placeholder = isPw ? 'الشطر 3 — مثال: 0 , x = 0' : 'السطر 3 — مثال: x + 2y = 4';
+  }
+
   function clearVisualBuilderFields() {
     [
       'eqFracNum', 'eqFracDen', 'eqRootDeg', 'eqRootBody', 'eqPowBase', 'eqPowExp',
       'eqCalcLow', 'eqCalcHigh', 'eqCalcExpr', 'eqSpecA', 'eqSpecB',
-      'eqMat00', 'eqMat01', 'eqMat10', 'eqMat11',
+      'eqSysRow0', 'eqSysRow1', 'eqSysRow2',
       'eqChemTop', 'eqChemBot', 'eqIsoMass', 'eqIsoAtomic', 'eqIsoSym', 'eqPlainAddInput'
     ].forEach(function (id) {
       if ($(id)) $(id).value = '';
     });
+    if ($('eqMatrixInputs')) {
+      $('eqMatrixInputs').querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
+    }
   }
 
   function renderIraqTemplates() {
@@ -2760,6 +2868,10 @@
     };
     state.eqHistory = [];
     state.eqTokens = [];
+    if (opts.matMode) state.eqMatMode = opts.matMode;
+    if (opts.matSize) state.eqMatSize = opts.matSize;
+    renderMatrixInputs(false);
+    updateSystemPanelUI();
     clearVisualBuilderFields();
     if ($('eqRawBox')) $('eqRawBox').classList.add('hidden');
 
@@ -3134,7 +3246,7 @@
       if (state.view === 'editor' && state.editorTab === 'questions') {
         renderInlinePreview();
       }
-    }, 60);
+    }, 110);
   }
 
   function getSortedExamsForPreview() {
@@ -3997,7 +4109,7 @@
       [
         'eqFracNum', 'eqFracDen', 'eqRootDeg', 'eqRootBody', 'eqPowBase', 'eqPowExp',
         'eqCalcLow', 'eqCalcHigh', 'eqCalcExpr', 'eqSpecA', 'eqSpecB',
-        'eqMat00', 'eqMat01', 'eqMat10', 'eqMat11',
+        'eqSysPrefix', 'eqSysRow0', 'eqSysRow1', 'eqSysRow2',
         'eqChemTop', 'eqChemBot', 'eqIsoMass', 'eqIsoAtomic', 'eqIsoSym'
       ].forEach(function (id) {
         var el = $(id);
@@ -4009,7 +4121,10 @@
       document.querySelectorAll('.eq-helper-chips .eq-chip-btn').forEach(function (btn) {
         btn.onclick = function () {
           var wrap = btn.closest('.eq-helper-chips');
-          var fallbackId = (wrap && wrap.dataset.chipTarget === 'root') ? 'eqRootBody' : 'eqFracNum';
+          var chipTgt = wrap ? wrap.dataset.chipTarget : '';
+          var fallbackId = chipTgt === 'root' ? 'eqRootBody'
+            : (chipTgt === 'matrix' ? 'eqMat00'
+              : (chipTgt === 'system' ? 'eqSysRow0' : 'eqFracNum'));
           var target = (state.eqActiveSlotInput && document.body.contains(state.eqActiveSlotInput) && state.eqActiveSlotInput.closest('#eqPanel-' + state.activeEqBuilder))
             ? state.eqActiveSlotInput
             : $(fallbackId);
@@ -4125,10 +4240,20 @@
         };
       }
 
+      renderMatrixInputs(false);
+      updateSystemPanelUI();
+
       document.querySelectorAll('[data-mat-mode]').forEach(function (b) {
         b.onclick = function () {
           state.eqMatMode = b.dataset.matMode;
-          document.querySelectorAll('[data-mat-mode]').forEach(function (x) { x.classList.toggle('active', x === b); });
+          renderMatrixInputs(true);
+          updateEqPreview();
+        };
+      });
+      document.querySelectorAll('[data-mat-size]').forEach(function (b) {
+        b.onclick = function () {
+          state.eqMatSize = b.dataset.matSize;
+          renderMatrixInputs(true);
           updateEqPreview();
         };
       });
@@ -4136,9 +4261,35 @@
         var part = buildPendingVisualPart();
         if (!part) { showToast('يرجى إدخال عناصر المصفوفة'); return; }
         pushEqPart(part);
-        ['eqMat00', 'eqMat01', 'eqMat10', 'eqMat11'].forEach(function (id) { $(id).value = ''; });
+        if ($('eqMatrixInputs')) {
+          $('eqMatrixInputs').querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
+        }
         updateEqPreview();
       };
+
+      document.querySelectorAll('[data-sys-mode]').forEach(function (b) {
+        b.onclick = function () {
+          state.eqSysMode = b.dataset.sysMode;
+          updateSystemPanelUI();
+          updateEqPreview();
+        };
+      });
+      document.querySelectorAll('[data-sys-rows]').forEach(function (b) {
+        b.onclick = function () {
+          state.eqSysRows = Number(b.dataset.sysRows) === 3 ? 3 : 2;
+          updateSystemPanelUI();
+          updateEqPreview();
+        };
+      });
+      if ($('btnAddVisualSystem')) {
+        $('btnAddVisualSystem').onclick = function () {
+          var part = buildPendingVisualPart();
+          if (!part) { showToast('يرجى إدخال سطر واحد على الأقل'); return; }
+          pushEqPart(part);
+          ['eqSysRow0', 'eqSysRow1', 'eqSysRow2'].forEach(function (id) { if ($(id)) $(id).value = ''; });
+          updateEqPreview();
+        };
+      }
 
       document.querySelectorAll('[data-chem-mode]').forEach(function (b) {
         b.onclick = function () {

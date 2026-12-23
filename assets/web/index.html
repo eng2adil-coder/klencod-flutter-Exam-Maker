@@ -948,6 +948,7 @@
             <button type="button" class="sym-tab" data-eq-builder="calculus">تكامل / غاية</button>
             <button type="button" class="sym-tab" data-eq-builder="special">لوغاريتم / توافيق</button>
             <button type="button" class="sym-tab" data-eq-builder="matrix">مصفوفة / محدد</button>
+            <button type="button" class="sym-tab" data-eq-builder="system">نظام / شطرية {</button>
             <button type="button" class="sym-tab" data-eq-builder="chem">سهم كيميائي / نظير</button>
           </div>
 
@@ -1081,13 +1082,65 @@
                 <button type="button" class="seg-btn active" data-mat-mode="matrix">مصفوفة [ ]</button>
                 <button type="button" class="seg-btn" data-mat-mode="det">محدد | |</button>
               </div>
-              <div class="eq-matrix-inputs">
-                <input type="text" id="eqMat00" class="input eq-slot-input" dir="ltr" placeholder="a" />
-                <input type="text" id="eqMat01" class="input eq-slot-input" dir="ltr" placeholder="b" />
-                <input type="text" id="eqMat10" class="input eq-slot-input" dir="ltr" placeholder="c" />
-                <input type="text" id="eqMat11" class="input eq-slot-input" dir="ltr" placeholder="d" />
+              <div class="eq-mat-size-bar">
+                <span class="eq-helper-lbl">الحجم:</span>
+                <button type="button" class="mini-pill active" data-mat-size="2x2">2×2</button>
+                <button type="button" class="mini-pill" data-mat-size="3x3">3×3</button>
+                <button type="button" class="mini-pill" data-mat-size="2x3">2×3</button>
+                <button type="button" class="mini-pill" data-mat-size="3x2">3×2</button>
+              </div>
+              <div class="eq-matrix-inputs cols-2 is-matrix" id="eqMatrixInputs">
+                <input type="text" id="eqMat00" class="input eq-slot-input" dir="ltr" data-mr="0" data-mc="0" placeholder="a" />
+                <input type="text" id="eqMat01" class="input eq-slot-input" dir="ltr" data-mr="0" data-mc="1" placeholder="b" />
+                <input type="text" id="eqMat10" class="input eq-slot-input" dir="ltr" data-mr="1" data-mc="0" placeholder="c" />
+                <input type="text" id="eqMat11" class="input eq-slot-input" dir="ltr" data-mr="1" data-mc="1" placeholder="d" />
+              </div>
+              <div class="eq-helper-chips" data-chip-target="matrix">
+                <span class="eq-helper-lbl">إدراج في الخلية:</span>
+                <button type="button" class="eq-chip-btn" data-chip="-">-</button>
+                <button type="button" class="eq-chip-btn" data-chip="²">²</button>
+                <button type="button" class="eq-chip-btn" data-chip="³">³</button>
+                <button type="button" class="eq-chip-btn" data-chip="[sqrt:x]">√x</button>
+                <button type="button" class="eq-chip-btn" data-chip="[frac:a|b]">كسر</button>
+                <button type="button" class="eq-chip-btn" data-chip="x">x</button>
+                <button type="button" class="eq-chip-btn" data-chip="y">y</button>
               </div>
               <button type="button" id="btnAddVisualMatrix" class="btn-secondary eq-add-part-btn">+ إضافة للمعادلة</button>
+            </div>
+          </div>
+
+          <!-- 6.5 نظام معادلات / دالة شطرية -->
+          <div class="eq-builder-panel" id="eqPanel-system">
+            <div class="eq-visual-card">
+              <div class="segmented-control" style="margin-bottom:8px;">
+                <button type="button" class="seg-btn active" data-sys-mode="eq">نظام معادلات {</button>
+                <button type="button" class="seg-btn" data-sys-mode="piecewise">دالة شطرية f(x)={</button>
+              </div>
+              <div class="eq-mat-size-bar">
+                <span class="eq-helper-lbl">عدد السطور:</span>
+                <button type="button" class="mini-pill active" data-sys-rows="2">سطران (2)</button>
+                <button type="button" class="mini-pill" data-sys-rows="3">ثلاثة سطور (3)</button>
+              </div>
+              <div class="form-group hidden" id="eqSysPrefixGroup" style="margin-bottom:8px;">
+                <label class="eq-slot-label" for="eqSysPrefix">اسم الدالة (قبل القوس)</label>
+                <input type="text" id="eqSysPrefix" class="input eq-slot-input" dir="ltr" value="f(x) =" placeholder="f(x) =" />
+              </div>
+              <div class="eq-sys-inputs" id="eqSysInputs">
+                <input type="text" id="eqSysRow0" class="input eq-slot-input" dir="ltr" placeholder="السطر 1 — مثال: 2x + y = 5" />
+                <input type="text" id="eqSysRow1" class="input eq-slot-input" dir="ltr" placeholder="السطر 2 — مثال: x - y = 1" />
+                <input type="text" id="eqSysRow2" class="input eq-slot-input hidden" dir="ltr" placeholder="السطر 3 — مثال: x + 2y = 4" />
+              </div>
+              <div class="eq-helper-chips" data-chip-target="system">
+                <span class="eq-helper-lbl">إدراج سريع:</span>
+                <button type="button" class="eq-chip-btn" data-chip="x">x</button>
+                <button type="button" class="eq-chip-btn" data-chip="y">y</button>
+                <button type="button" class="eq-chip-btn" data-chip="²">²</button>
+                <button type="button" class="eq-chip-btn" data-chip=" , x ≥ 0">, x ≥ 0</button>
+                <button type="button" class="eq-chip-btn" data-chip=" , x < 0">, x < 0</button>
+                <button type="button" class="eq-chip-btn" data-chip="≤">≤</button>
+                <button type="button" class="eq-chip-btn" data-chip="≥">≥</button>
+              </div>
+              <button type="button" id="btnAddVisualSystem" class="btn-secondary eq-add-part-btn">+ إضافة للمعادلة</button>
             </div>
           </div>
 
