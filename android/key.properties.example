@@ -1,0 +1,6 @@
+# انسخ هذا الملف إلى android/key.properties وضع بيانات مفتاح الإصدار الخاصة بك محلياً
+# لا تقم أبداً برفع android/key.properties أو ملف .jks إلى مستودع عام
+storePassword=CHANGE_ME
+keyPassword=CHANGE_ME
+keyAlias=exammaker
+storeFile=exammaker-release.jks

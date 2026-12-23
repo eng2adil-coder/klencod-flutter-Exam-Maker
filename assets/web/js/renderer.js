@@ -175,16 +175,16 @@ window.ExamRenderer = {
   getFontFamilyCss(chosenFont, isLTR) {
     const f = chosenFont || 'Cairo';
     if (f === 'Arial') {
-      return "Arial, 'Helvetica Neue', Helvetica, 'Tajawal Offline', 'Cairo Offline', sans-serif";
+      return "Arial, 'Helvetica Neue', Helvetica, 'Tajawal Offline', 'Cairo Offline', 'Segoe UI', Tahoma, sans-serif";
     }
     if (isLTR) {
-      if (f === 'Amiri') return "'Times New Roman', Georgia, 'Amiri', serif";
+      if (f === 'Amiri') return "'Times New Roman', Georgia, 'Amiri', 'Amiri Offline', serif";
       if (f === 'Tajawal') return "'Tajawal', 'Tajawal Offline', Arial, sans-serif";
-      return "'Times New Roman', Georgia, 'Cairo', serif";
+      return "'Times New Roman', Georgia, 'Cairo', 'Cairo Offline', serif";
     }
-    if (f === 'Amiri') return "'Amiri', 'Amiri Offline', serif";
-    if (f === 'Tajawal') return "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', sans-serif";
-    return "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', sans-serif";
+    if (f === 'Amiri') return "'Amiri', 'Amiri Offline', 'Traditional Arabic', 'Noto Naskh Arabic', 'Times New Roman', serif";
+    if (f === 'Tajawal') return "'Tajawal', 'Tajawal Offline', 'Cairo', 'Cairo Offline', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif";
+    return "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', 'Noto Kufi Arabic', 'Segoe UI', Tahoma, sans-serif";
   },
 
   renderSubPointsHTML(norm, fmt) {
@@ -702,8 +702,8 @@ window.ExamRenderer = {
 
     let usedFontSize = baseFontSize;
     let usedGap = baseGap;
-    // المساحة المتاحة داخل إطار الصفحة الواحدة مع هامش أمان كافٍ يمنع انقطاع اسم المدرس أو التوقيع عند التصدير
-    const pageUsableH = borderStyle === 'ornate' ? 945 : 968;
+    // المساحة المتاحة داخل إطار الصفحة الواحدة مع هامش أمان كافٍ يمنع انقطاع اسم المدرس أو التوقيع أو عبارة اقلب الورقة عند التصدير
+    const pageUsableH = borderStyle === 'ornate' ? 935 : 958;
 
     if (isTwoUp) {
       usedFontSize = Math.min(baseFontSize, 12.5);
@@ -1013,12 +1013,15 @@ window.ExamRenderer = {
   .paper-teacher-label { font-size: 0.9em; }
   .paper-teacher-name { font-size: 0.98em; font-weight: 800; }
   .paper-page-num { text-align: center; font-size: 0.92em; font-weight: 800; color: var(--paper-accent); margin-top: 6px; padding-top: 4px; }
+  .export-print-bar { position: sticky; top: 0; z-index: 50; background: #1E3A8A; color: #FFFFFF; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.18); font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; }
+  .export-print-btn { background: #FFFFFF; color: #1E3A8A; border: none; border-radius: 8px; padding: 7px 14px; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; }
   @media print {
     html, body {
       background: #fff !important;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
+    .no-print, .export-print-bar { display: none !important; }
     .pages-stack { gap: 0; padding: 0; }
     .a4-paper { box-shadow: none !important; margin: 0 !important; }
   }
@@ -1026,11 +1029,16 @@ window.ExamRenderer = {
   },
 
   // تصدير صفحات A4 المقسّمة تماماً كما تظهر في المعاينة (100% مطابقة للطباعة وPDF مع دعم الخطوط المحلية بدون إنترنت)
-  buildStandaloneHtml(exam, settings) {
+  buildStandaloneHtml(exam, settings, opts = {}) {
     const res = this.buildPaginatedPages(exam, settings);
     const isLTR = exam.dir === 'ltr';
     const dirClass = isLTR ? 'ltr' : 'rtl';
     const selectedFontFam = this.getFontFamilyCss(settings.fontFamily, isLTR);
+    const isExternal = !!opts.externalExport;
+    const offlineFontsLink = isExternal ? '' : '\n<link rel="stylesheet" href="css/fonts-offline.css" />';
+    const printBarHtml = isExternal
+      ? `<div class="export-print-bar no-print"><span>${isLTR ? 'A4 Exam Paper Preview' : 'معاينة ورقة الامتحان A4'}</span><button type="button" class="export-print-btn" onclick="window.print()">${isLTR ? 'Print / Save PDF' : '🖨 طباعة / حفظ PDF'}</button></div>`
+      : '';
     return `<!DOCTYPE html>
 <html lang="${isLTR ? 'en' : 'ar'}" dir="${dirClass}">
 <head>
@@ -1039,11 +1047,11 @@ window.ExamRenderer = {
 <title>${window.ExamSymbols.escapeHtml(exam.docName || exam.examTitle || 'ورقة امتحان')}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800&family=Great+Vibes&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/fonts-offline.css" />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800&family=Great+Vibes&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />${offlineFontsLink}
 <style>${this.getStandaloneCss(selectedFontFam)}</style>
 </head>
 <body>
+  ${printBarHtml}
   <div class="pages-stack">${res.html}</div>
 </body>
 </html>`;
@@ -1066,9 +1074,14 @@ window.ExamRenderer = {
     return { html: chunks.join(''), totalPages, examCount: list.length, usedFontSize: lastUsedFont };
   },
 
-  buildAllExamsStandaloneHtml(exams, settings) {
+  buildAllExamsStandaloneHtml(exams, settings, opts = {}) {
     const res = this.buildAllExamsPaginatedPages(exams, settings);
     const selectedFontFam = this.getFontFamilyCss(settings.fontFamily, false);
+    const isExternal = !!opts.externalExport;
+    const offlineFontsLink = isExternal ? '' : '\n<link rel="stylesheet" href="css/fonts-offline.css" />';
+    const printBarHtml = isExternal
+      ? '<div class="export-print-bar no-print"><span>جميع النماذج الامتحانية (A4)</span><button type="button" class="export-print-btn" onclick="window.print()">🖨 طباعة / حفظ PDF</button></div>'
+      : '';
     return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -1077,11 +1090,11 @@ window.ExamRenderer = {
 <title>جميع النماذج الامتحانية</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800&family=Great+Vibes&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/fonts-offline.css" />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800&family=Great+Vibes&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />${offlineFontsLink}
 <style>${this.getStandaloneCss(selectedFontFam)}</style>
 </head>
 <body>
+  ${printBarHtml}
   <div class="pages-stack">${res.html}</div>
 </body>
 </html>`;

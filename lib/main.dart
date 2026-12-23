@@ -9,6 +9,8 @@ void main() {
     const SystemUiOverlayStyle(
       statusBarColor: Color(0xFF1E3A8A),
       statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: Color(0xFFFFFFFF),
+      systemNavigationBarIconBrightness: Brightness.dark,
     ),
   );
   runApp(const ExamMakerApp());
@@ -242,10 +244,11 @@ class _ExamWebViewPageState extends State<ExamWebViewPage> {
       }
     } catch (e) {
       if (!mounted) return;
+      final errMsg = e is PlatformException ? (e.message ?? e.code) : e.toString();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'تعذر تنفيذ العملية: $e',
+            'تعذر تنفيذ العملية: $errMsg',
             textDirection: TextDirection.rtl,
           ),
           duration: const Duration(seconds: 4),

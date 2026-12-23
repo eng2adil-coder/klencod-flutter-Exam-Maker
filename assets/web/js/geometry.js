@@ -83,6 +83,35 @@ window.ExamGeometry = {
       edgeLabels: ['6 cm', '7 cm', '12 cm', '7 cm']
     },
     {
+      id: 'rhombus',
+      name: 'معين',
+      kind: 'polygon',
+      closed: true,
+      fill: true,
+      points: [
+        { x: 200, y: 40, label: 'A', showAngle: true, angleType: 'arc', angleText: '80°' },
+        { x: 305, y: 130, label: 'B', showAngle: false, angleType: 'arc', angleText: '' },
+        { x: 200, y: 220, label: 'C', showAngle: false, angleType: 'arc', angleText: '' },
+        { x: 95, y: 130, label: 'D', showAngle: true, angleType: 'arc', angleText: '100°' }
+      ],
+      edgeLabels: ['5 cm', '5 cm', '5 cm', '5 cm']
+    },
+    {
+      id: 'pentagon',
+      name: 'مضلع خماسي',
+      kind: 'polygon',
+      closed: true,
+      fill: true,
+      points: [
+        { x: 200, y: 38, label: 'A', showAngle: false, angleType: 'arc', angleText: '' },
+        { x: 295, y: 107, label: 'B', showAngle: false, angleType: 'arc', angleText: '' },
+        { x: 259, y: 218, label: 'C', showAngle: false, angleType: 'arc', angleText: '' },
+        { x: 141, y: 218, label: 'D', showAngle: false, angleType: 'arc', angleText: '' },
+        { x: 105, y: 107, label: 'E', showAngle: false, angleType: 'arc', angleText: '' }
+      ],
+      edgeLabels: ['5 cm', '', '', '', '']
+    },
+    {
       id: 'angle',
       name: 'زاوية هندسية (مفتوحة)',
       kind: 'polygon',
@@ -253,7 +282,7 @@ window.ExamGeometry = {
   buildSceneSVG(scene, interactive = false) {
     const w = scene.width || 400;
     const h = scene.height || 260;
-    const font = "font-family='Cairo, Arial, sans-serif' font-weight='700'";
+    const font = "font-family='Cairo, Cairo Offline, Tajawal, Tajawal Offline, Arial, sans-serif' font-weight='700'";
     let parts = [];
 
     // شبكة المربعات (تظهر في المحرر، وعند التصدير إذا اختار المستخدم ذلك)

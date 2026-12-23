@@ -1156,7 +1156,7 @@ html, body {
 .thumb-none { border: 1px dashed #CBD5E1; }
 .thumb-classic { border: 2px solid #1E293B; }
 .thumb-double { border: 4px double #1E293B; }
-.thumb-ornate { border: 2px solid #1E293B; box-shadow: inset 0 0 0 3px #FFFFFF, inset 0 0 0 4.5px #3B49DF; }
+.thumb-ornate { border: 2px solid #1E293B; box-shadow: inset 0 0 0 3px #FFFFFF, inset 0 0 0 4.5px var(--primary); }
 
 .color-picker-row {
   display: flex;
@@ -3669,4 +3669,185 @@ body.dark-mode .eq-iraq-title {
   .paper-cut-line {
     height: 7mm !important;
   }
+}
+
+/* =========================================================
+   تحسينات بصرية وجمالية وتباين الوضع الليلي
+   ========================================================= */
+.search-clear-btn {
+  border: none;
+  background: var(--border);
+  color: var(--text);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.home-tool-btn.has-active-filter {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.exam-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.variant-chip {
+  background: rgba(245, 158, 11, 0.14);
+  color: #B45309;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.lang-chip {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.welcome-remember-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 auto 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.welcome-remember-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.btn-primary, .btn-success, .btn-secondary, .btn-outline,
+.btn-danger-outline, .btn-outline-sm, .btn-primary-sm,
+.btn-success-sm, .btn-secondary-sm, .card-btn, .card-icon-btn,
+.home-tool-btn, .sub-tab, .seg-btn, .nav-item {
+  transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.btn-primary:active, .btn-success:active, .btn-secondary:active,
+.btn-outline:active, .btn-primary-sm:active, .btn-success-sm:active,
+.btn-secondary-sm:active, .card-btn:active, .card-icon-btn:active {
+  transform: scale(0.97);
+}
+
+.sub-tab.active, .seg-btn.active {
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+}
+
+.modal-sheet {
+  box-shadow: 0 -10px 35px rgba(15, 23, 42, 0.28);
+}
+
+.home-hero-card {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.exam-card {
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.exam-card:active {
+  transform: scale(0.995);
+}
+
+/* تحسين شريط أزرار المعاينة على الشاشات الضيقة */
+@media (max-width: 480px) {
+  .preview-actions-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+  .preview-actions-row .zoom-controls {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+  .preview-actions-row button {
+    width: 100%;
+  }
+}
+
+/* تحسين تباين الوضع الليلي */
+body.dark-mode .subject-badge,
+body.dark-mode .saved-count-badge,
+body.dark-mode .page-count-badge,
+body.dark-mode .section-title,
+body.dark-mode .q-block-title,
+body.dark-mode .card-btn.edit,
+body.dark-mode .btn-secondary,
+body.dark-mode .btn-secondary-sm,
+body.dark-mode .btn-outline-sm,
+body.dark-mode .sub-opt-toggle-btn,
+body.dark-mode .q-sec-num-mode,
+body.dark-mode .top-quick-btn.active,
+body.dark-mode .nav-item.active,
+body.dark-mode .subject-choice.active,
+body.dark-mode .border-opt.active,
+body.dark-mode .badge-val,
+body.dark-mode .dyn-label,
+body.dark-mode .dyn-label-input,
+body.dark-mode .home-tool-btn.has-active-filter {
+  color: #93C5FD;
+}
+
+body.dark-mode .btn-outline-sm,
+body.dark-mode .top-quick-btn.active,
+body.dark-mode .home-tool-btn.has-active-filter {
+  border-color: rgba(147, 197, 253, 0.45);
+}
+
+body.dark-mode .card-btn.preview,
+body.dark-mode .q-marks-badge {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6EE7B7;
+}
+
+body.dark-mode .variant-chip {
+  background: rgba(245, 158, 11, 0.2);
+  color: #FCD34D;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+body.dark-mode .toast {
+  background: #334155;
+  border: 1px solid #475569;
+  color: #F8FAFC;
+}
+
+body.dark-mode .welcome-title {
+  color: #93C5FD;
+}
+
+body.dark-mode .welcome-contact strong {
+  color: #93C5FD;
+}
+
+body.dark-mode .eq-root-sign {
+  color: #60A5FA;
 }

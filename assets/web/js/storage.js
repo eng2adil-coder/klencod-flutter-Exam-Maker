@@ -2,6 +2,7 @@
 window.ExamStorage = {
   EXAMS_KEY: 'exammaker_exams_v1',
   SETTINGS_KEY: 'exammaker_settings_v1',
+  WELCOME_KEY: 'exammaker_welcome_seen_v18',
   _memExams: null,
   _memSettings: null,
 
@@ -45,7 +46,10 @@ window.ExamStorage = {
     this._memSettings = Object.assign({}, settings);
     try {
       localStorage.setItem(this.SETTINGS_KEY, JSON.stringify(settings));
-    } catch (_e) {}
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e };
+    }
   },
 
   getExams: function () {
@@ -72,6 +76,27 @@ window.ExamStorage = {
     this._memExams = exams;
     try {
       localStorage.setItem(this.EXAMS_KEY, JSON.stringify(exams));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, quota: true, error: e };
+    }
+  },
+
+  isWelcomeDismissed: function () {
+    try {
+      return localStorage.getItem(this.WELCOME_KEY) === '1';
+    } catch (_e) {
+      return false;
+    }
+  },
+
+  setWelcomeDismissed: function (dismissed) {
+    try {
+      if (dismissed) {
+        localStorage.setItem(this.WELCOME_KEY, '1');
+      } else {
+        localStorage.removeItem(this.WELCOME_KEY);
+      }
     } catch (_e) {}
   },
 

@@ -179,11 +179,14 @@
     bindPad(canvas, getColor) {
       if (!canvas || canvas._padBound) return;
       canvas._padBound = true;
+      canvas._undoStack = [];
       const ctx = canvas.getContext('2d');
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.lineWidth = 3.2;
       let drawing = false;
+      let lastPt = null;
+      let midPt = null;
 
       const getPos = (e) => {
         const rect = canvas.getBoundingClientRect();
@@ -196,20 +199,44 @@
 
       const start = (e) => {
         e.preventDefault();
+        try {
+          if (canvas._undoStack.length >= 25) canvas._undoStack.shift();
+          canvas._undoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+        } catch (_e) {}
         drawing = true;
         const p = getPos(e);
+        lastPt = p;
+        midPt = p;
         ctx.strokeStyle = getColor();
+        ctx.fillStyle = getColor();
         ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
+        ctx.arc(p.x, p.y, ctx.lineWidth * 0.45, 0, Math.PI * 2);
+        ctx.fill();
       };
       const move = (e) => {
         if (!drawing) return;
         e.preventDefault();
         const p = getPos(e);
-        ctx.lineTo(p.x, p.y);
+        const newMid = { x: (lastPt.x + p.x) / 2, y: (lastPt.y + p.y) / 2 };
+        ctx.beginPath();
+        ctx.moveTo(midPt.x, midPt.y);
+        ctx.quadraticCurveTo(lastPt.x, lastPt.y, newMid.x, newMid.y);
         ctx.stroke();
+        lastPt = p;
+        midPt = newMid;
       };
-      const end = () => { drawing = false; };
+      const end = () => {
+        if (!drawing) return;
+        drawing = false;
+        if (lastPt && midPt) {
+          ctx.beginPath();
+          ctx.moveTo(midPt.x, midPt.y);
+          ctx.lineTo(lastPt.x, lastPt.y);
+          ctx.stroke();
+        }
+        lastPt = null;
+        midPt = null;
+      };
 
       canvas.addEventListener('mousedown', start);
       canvas.addEventListener('mousemove', move);
@@ -217,6 +244,13 @@
       canvas.addEventListener('touchstart', start, { passive: false });
       canvas.addEventListener('touchmove', move, { passive: false });
       canvas.addEventListener('touchend', end);
+    },
+
+    undoPad(canvas) {
+      if (!canvas || !canvas._undoStack || !canvas._undoStack.length) return false;
+      const snap = canvas._undoStack.pop();
+      canvas.getContext('2d').putImageData(snap, 0, 0);
+      return true;
     }
   };
 
@@ -955,7 +989,51 @@
   }
 
   function persistExams() {
-    window.ExamStorage.saveExams(state.exams);
+    const res = window.ExamStorage.saveExams(state.exams);
+    if (res && res.ok === false) {
+      showToast('تنبيه: مساحة التخزين ممتلئة — يفضّل تصدير نسخة احتياطية أو تقليل حجم الصور');
+    }
+  }
+
+  function compressImageDataUrl(dataUrl, callback, maxDim = 1200, quality = 0.85) {
+    if (!dataUrl || typeof dataUrl !== 'string' || dataUrl.indexOf('data:image/svg') === 0) {
+      callback(dataUrl);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width || 0;
+        const h = img.naturalHeight || img.height || 0;
+        if (!w || !h) {
+          callback(dataUrl);
+          return;
+        }
+        const isPng = dataUrl.indexOf('data:image/png') === 0 || dataUrl.indexOf('data:image/webp') === 0;
+        if (w <= maxDim && h <= maxDim && dataUrl.length < 350000) {
+          callback(dataUrl);
+          return;
+        }
+        const ratio = Math.min(1, maxDim / Math.max(w, h));
+        const nw = Math.max(1, Math.round(w * ratio));
+        const nh = Math.max(1, Math.round(h * ratio));
+        const canvas = document.createElement('canvas');
+        canvas.width = nw;
+        canvas.height = nh;
+        const ctx = canvas.getContext('2d');
+        if (!isPng) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, nw, nh);
+        }
+        ctx.drawImage(img, 0, 0, nw, nh);
+        const outUrl = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality);
+        callback(outUrl && outUrl.length < dataUrl.length ? outUrl : dataUrl);
+      } catch (_e) {
+        callback(dataUrl);
+      }
+    };
+    img.onerror = () => callback(dataUrl);
+    img.src = dataUrl;
   }
 
   function applyTheme() {
@@ -1070,6 +1148,13 @@
     if ($('savedExamsBadge')) {
       $('savedExamsBadge').textContent = String(state.exams.length);
     }
+    if ($('btnClearSearch')) {
+      $('btnClearSearch').classList.toggle('hidden', !state.searchQuery.trim());
+    }
+    if ($('btnToggleHistorySearch')) {
+      const hasActiveFilter = state.filterSubject !== 'الكل' || !!state.searchQuery.trim();
+      $('btnToggleHistorySearch').classList.toggle('has-active-filter', hasActiveFilter);
+    }
     const container = $('examsList');
     if (!list.length) {
       if (state.exams.length === 0) {
@@ -1096,11 +1181,16 @@
     container.innerHTML = list.map((ex) => {
       const total = window.ExamRenderer.calcTotalMarks(ex);
       const qCount = (ex.questions || []).filter((q) => q && q.type !== 'section').length;
+      const variantTxt = window.ExamRenderer.getVariantLabel(ex);
       return `
         <article class="exam-card">
           <div class="exam-card-head">
             <h3 class="exam-card-title">${esc(ex.docName || ex.examTitle || 'نموذج بدون عنوان')}</h3>
-            <span class="subject-badge">${esc(ex.subject)}</span>
+            <div class="exam-card-badges">
+              ${variantTxt ? `<span class="variant-chip">${esc(variantTxt)}</span>` : ''}
+              ${ex.dir === 'ltr' ? '<span class="lang-chip">EN</span>' : ''}
+              <span class="subject-badge">${esc(ex.subject)}</span>
+            </div>
           </div>
           <div class="exam-card-meta">
             <span>📅 ${esc(ex.updatedAt || ex.createdAt || '')}</span>
@@ -1361,11 +1451,25 @@
     return it;
   }
 
+  function normalizeShuffledBranchLabels(items, isLTR) {
+    if (!Array.isArray(items) || !items.length) return items;
+    const arLetters = window.ExamTemplates.arabicBranchLetters || [];
+    const enLetters = window.ExamTemplates.englishBranchLetters || [];
+    const stdSet = new Set([...arLetters, ...enLetters]);
+    const targetLetters = isLTR ? enLetters : arLetters;
+    return items.map((it, idx) => {
+      if (it && typeof it === 'object' && it.label && stdSet.has(String(it.label).trim())) {
+        it.label = targetLetters[idx] || String(idx + 1);
+      }
+      return it;
+    });
+  }
+
   function generateVariantBFromCurrent() {
     const srcExam = getCurrentExam();
     if (!srcExam) return;
     if (!srcExam.questions || !srcExam.questions.length) {
-      showToast('أضف أسئلة أولاً قبل توليد نموذج (ب)');
+      showToast('أضف أسئلة أولاً قبل توليد نموذج بديل');
       return;
     }
 
@@ -1373,20 +1477,25 @@
       srcExam.variant = 'A';
     }
 
+    const nextVariant = srcExam.variant === 'B' ? 'C' : 'B';
+    const nextArLabel = nextVariant === 'C' ? 'نموذج (ج)' : 'نموذج (ب)';
+    const nextEnLabel = nextVariant === 'C' ? 'Model (C)' : 'Model (B)';
+
     const cloned = JSON.parse(JSON.stringify(srcExam));
     cloned.id = uid('exam');
-    cloned.variant = 'B';
+    cloned.variant = nextVariant;
     cloned.updatedAt = new Date().toISOString().slice(0, 10);
 
     const baseDoc = (srcExam.docName || srcExam.examTitle || 'امتحان').trim();
-    if (/نموذج\s*\(?أ\)?/.test(baseDoc)) {
-      cloned.docName = baseDoc.replace(/نموذج\s*\(?أ\)?/, 'نموذج (ب)');
-    } else if (/Model\s*\(?A\)?/i.test(baseDoc)) {
-      cloned.docName = baseDoc.replace(/Model\s*\(?A\)?/i, 'Model (B)');
+    if (/نموذج\s*\(?[أبج]\)?/.test(baseDoc)) {
+      cloned.docName = baseDoc.replace(/نموذج\s*\(?[أبج]\)?/, nextArLabel);
+    } else if (/Model\s*\(?[ABC]\)?/i.test(baseDoc)) {
+      cloned.docName = baseDoc.replace(/Model\s*\(?[ABC]\)?/i, nextEnLabel);
     } else {
-      cloned.docName = srcExam.dir === 'ltr' ? `${baseDoc} - Model (B)` : `${baseDoc} - نموذج (ب)`;
+      cloned.docName = srcExam.dir === 'ltr' ? `${baseDoc} - ${nextEnLabel}` : `${baseDoc} - ${nextArLabel}`;
     }
 
+    const isLTR = cloned.dir === 'ltr';
     // خلط الأسئلة داخل كل قسم مع إبقاء عناوين الأقسام في أماكنها، وخلط الفقرات والخيارات الداخلية
     const origQs = cloned.questions || [];
     const rebuiltQs = [];
@@ -1397,12 +1506,18 @@
       shuffled.forEach((q) => {
         q.id = uid('q');
         if (Array.isArray(q.items) && q.items.length > 0) {
-          q.items = shuffleArrayDistinct(q.items.map(shuffleRichItemInternals));
+          q.items = normalizeShuffledBranchLabels(
+            shuffleArrayDistinct(q.items.map(shuffleRichItemInternals)),
+            isLTR
+          );
         }
         if (Array.isArray(q.blocks)) {
           q.blocks.forEach((b) => {
             if (b && (b.type === 'points' || b.type === 'branches' || b.type === 'mcq' || b.type === 'definitions') && Array.isArray(b.items)) {
-              b.items = shuffleArrayDistinct(b.items.map(shuffleRichItemInternals));
+              b.items = normalizeShuffledBranchLabels(
+                shuffleArrayDistinct(b.items.map(shuffleRichItemInternals)),
+                isLTR
+              );
             }
           });
         }
@@ -1427,7 +1542,7 @@
     state.currentExamId = cloned.id;
     persistExams();
     renderEditor();
-    showToast('تم توليد «نموذج (ب)» وفتحه — ونموذج (أ) محفوظ في السجل');
+    showToast(`تم توليد «${nextArLabel}» وفتحه — والنسخة الأصلية محفوظة في السجل`);
   }
 
   function renderQuestionsList() {
@@ -1624,8 +1739,11 @@
     if (window.nativePickImage) {
       window.nativePickImage((dataUrl) => {
         if (!dataUrl || !state.modalBlocks[bIdx]) return;
-        state.modalBlocks[bIdx].src = dataUrl;
-        renderModalBlocks();
+        compressImageDataUrl(dataUrl, (compressed) => {
+          if (!state.modalBlocks[bIdx]) return;
+          state.modalBlocks[bIdx].src = compressed;
+          renderModalBlocks();
+        });
       });
     } else {
       const inp = $('qBlockImageFile');
@@ -2581,6 +2699,58 @@
       : '<span style="color:#94A3B8;font-size:13px;">اضغط على الأرقام أو القوالب أو أدخل البسط والمقام لتظهر المعادلة هنا مباشرة...</span>';
   }
 
+  function tokenizeEquation(str) {
+    if (!str) return [];
+    const tokens = [];
+    const ops = [' + ', ' - ', ' × ', ' ÷ ', ' = ', ' ± ', ' → ', ' ⇌ ', ' ≤ ', ' ≥ ', ' ≠ ', ' ≈ ', ' ⇔ ', ' ⇒ '];
+    let i = 0;
+    let buf = '';
+    const flushBuf = () => {
+      if (buf) {
+        tokens.push(buf);
+        buf = '';
+      }
+    };
+    while (i < str.length) {
+      let matchedOp = '';
+      for (let k = 0; k < ops.length; k++) {
+        if (str.startsWith(ops[k], i)) {
+          matchedOp = ops[k];
+          break;
+        }
+      }
+      if (matchedOp) {
+        flushBuf();
+        tokens.push(matchedOp);
+        i += matchedOp.length;
+        continue;
+      }
+      if (str[i] === '[' || ((str[i] === '^' || str[i] === '_') && str[i + 1] === '[')) {
+        flushBuf();
+        let j = str[i] === '[' ? i : i + 1;
+        let depth = 0;
+        while (j < str.length) {
+          if (str[j] === '[') depth++;
+          else if (str[j] === ']') {
+            depth--;
+            if (depth === 0) {
+              j++;
+              break;
+            }
+          }
+          j++;
+        }
+        tokens.push(str.slice(i, j));
+        i = j;
+        continue;
+      }
+      buf += str[i];
+      i++;
+    }
+    flushBuf();
+    return tokens;
+  }
+
   function openEquationModal(opts) {
     opts = opts || {};
     state.eqTarget = {
@@ -2626,7 +2796,7 @@
       setEqMainTab('build');
       setEqBuilderTab('fraction');
     } else {
-      if (initText) state.eqTokens = [initText];
+      if (initText) state.eqTokens = tokenizeEquation(initText);
       $('eqInput').value = initText;
       if (opts.blockType === 'chemistry') {
         setEqMainTab('iraq');
@@ -3093,6 +3263,14 @@
       state.searchQuery = e.target.value;
       renderHistory();
     };
+    if ($('btnClearSearch')) {
+      $('btnClearSearch').onclick = () => {
+        state.searchQuery = '';
+        $('searchInput').value = '';
+        renderHistory();
+        $('searchInput').focus();
+      };
+    }
     $('btnSort').onclick = () => {
       state.sortDesc = !state.sortDesc;
       renderHistory();
@@ -3205,12 +3383,14 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const exam = getCurrentExam();
-        if (!exam) return;
-        exam.logo = reader.result;
-        persistExams();
-        renderEditor();
-        showToast('تم رفع الشعار');
+        compressImageDataUrl(reader.result, (compressed) => {
+          const exam = getCurrentExam();
+          if (!exam) return;
+          exam.logo = compressed;
+          persistExams();
+          renderEditor();
+          showToast('تم رفع الشعار');
+        }, 900, 0.88);
       };
       reader.readAsDataURL(file);
     };
@@ -3251,10 +3431,22 @@
       };
     });
 
+    if ($('btnUndoTeacherPad')) {
+      $('btnUndoTeacherPad').onclick = () => {
+        const c = $('teacherSigCanvas');
+        if (!SignatureEngine.undoPad(c)) {
+          showToast('لا توجد خطوة سابقة للتراجع');
+        }
+      };
+    }
+
     if ($('btnClearTeacherPad')) {
       $('btnClearTeacherPad').onclick = () => {
         const c = $('teacherSigCanvas');
-        if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+        if (c) {
+          c.getContext('2d').clearRect(0, 0, c.width, c.height);
+          c._undoStack = [];
+        }
       };
     }
 
@@ -3457,8 +3649,27 @@
       };
     }
 
-    // نافذة السؤال
-    $('qType').onchange = (e) => renderDynamicQuestionFields(e.target.value, {});
+    // نافذة السؤال (الحفاظ على الفقرات والنصوص المكتوبة عند تبديل نوع السؤال)
+    $('qType').onchange = (e) => {
+      const hasTypedDyn = (state.modalDynItems || []).some((it) => {
+        const o = itemToObj(it);
+        return o.text.trim() || o.afterText.trim() || o.subPoints.some((s) => s.trim()) || o.subOptions.some((s) => s.trim()) || o.subPoetry.some((l) => l.sadr.trim() || l.ajuz.trim()) || (typeof o.subQuran === 'string' && o.subQuran.trim());
+      });
+      const preservedPoetry = [...document.querySelectorAll('.poetry-row')]
+        .filter((r) => r.querySelector('.poetry-sadr'))
+        .map((r) => ({
+          sadr: r.querySelector('.poetry-sadr').value,
+          ajuz: r.querySelector('.poetry-ajuz').value
+        }));
+      const preservedData = {
+        items: hasTypedDyn ? (state.modalDynItems || []).map((it) => JSON.parse(JSON.stringify(it))) : [],
+        quranText: $('qQuranText') ? $('qQuranText').value : '',
+        passageText: $('qPassageText') ? $('qPassageText').value : '',
+        afterText: $('qAfterText') ? $('qAfterText').value : '',
+        poetryLines: preservedPoetry
+      };
+      renderDynamicQuestionFields(e.target.value, preservedData);
+    };
     $('qText').onfocus = () => { state.lastFocusedInput = $('qText'); };
 
     document.querySelectorAll('.sym-tab[data-sym-cat]').forEach((tab) => {
@@ -3480,8 +3691,11 @@
       if (!file || bIdx === null || !state.modalBlocks[bIdx]) return;
       const reader = new FileReader();
       reader.onload = () => {
-        state.modalBlocks[bIdx].src = reader.result;
-        renderModalBlocks();
+        compressImageDataUrl(reader.result, (compressed) => {
+          if (!state.modalBlocks[bIdx]) return;
+          state.modalBlocks[bIdx].src = compressed;
+          renderModalBlocks();
+        });
       };
       reader.readAsDataURL(file);
     };
@@ -3491,8 +3705,10 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        state.modalQuestionImage = reader.result;
-        updateModalImagePreview();
+        compressImageDataUrl(reader.result, (compressed) => {
+          state.modalQuestionImage = compressed;
+          updateModalImagePreview();
+        });
       };
       reader.readAsDataURL(file);
     };
@@ -3635,30 +3851,97 @@
       }
     };
 
+    const applyBackupImport = (parsed, mode) => {
+      if (Array.isArray(parsed.exams)) {
+        const validExams = parsed.exams.filter((ex) => ex && typeof ex === 'object');
+        if (mode === 'merge') {
+          const existingIds = new Set(state.exams.map((e) => e.id));
+          const toAdd = validExams.map((ex) => {
+            const clone = JSON.parse(JSON.stringify(ex));
+            if (!clone.id || existingIds.has(clone.id)) {
+              clone.id = uid('exam');
+            }
+            existingIds.add(clone.id);
+            return clone;
+          });
+          state.exams = [...toAdd, ...state.exams];
+        } else {
+          state.exams = validExams;
+        }
+        state.currentExamId = state.exams[0] ? state.exams[0].id : null;
+        persistExams();
+      }
+      if (parsed.settings && typeof parsed.settings === 'object' && mode !== 'merge') {
+        state.settings = { ...window.ExamStorage.defaultSettings, ...parsed.settings };
+        window.ExamStorage.saveSettings(state.settings);
+        applyTheme();
+      }
+      renderHistory();
+      if (state.view === 'settings') renderSettings();
+      showToast(mode === 'merge' ? 'تم دمج النسخة الاحتياطية مع نماذجك بنجاح' : 'تم استيراد النسخة الاحتياطية بنجاح');
+    };
+
+    const processImportedBackupText = (text) => {
+      if (!text) return;
+      try {
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== 'object' || (!Array.isArray(parsed.exams) && !parsed.settings)) {
+          showToast('ملف النسخة الاحتياطية غير صالح');
+          return;
+        }
+        if (Array.isArray(parsed.exams) && state.exams.length > 0 && $('importChoiceModal')) {
+          $('importChoiceMessage').textContent =
+            `يوجد لديك حالياً ${state.exams.length} نموذج محفوظ، والملف المستورد يحتوي على ${parsed.exams.length} نموذج. كيف تفضّل الاستيراد؟`;
+          $('importChoiceModal').classList.remove('hidden');
+          $('btnImportMerge').onclick = () => {
+            $('importChoiceModal').classList.add('hidden');
+            applyBackupImport(parsed, 'merge');
+          };
+          $('btnImportReplace').onclick = () => {
+            $('importChoiceModal').classList.add('hidden');
+            applyBackupImport(parsed, 'replace');
+          };
+          $('btnImportCancel').onclick = () => {
+            $('importChoiceModal').classList.add('hidden');
+          };
+        } else {
+          applyBackupImport(parsed, 'replace');
+        }
+      } catch (_err) {
+        showToast('ملف النسخة الاحتياطية غير صالح');
+      }
+    };
+
     $('inpImportBackup').onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (Array.isArray(parsed.exams)) {
-            state.exams = parsed.exams;
-            persistExams();
-          }
-          if (parsed.settings) {
-            state.settings = { ...window.ExamStorage.defaultSettings, ...parsed.settings };
-            window.ExamStorage.saveSettings(state.settings);
-            applyTheme();
-          }
-          renderHistory();
-          showToast('تم استيراد النسخة الاحتياطية بنجاح');
-        } catch (_err) {
-          showToast('ملف النسخة الاحتياطية غير صالح');
-        }
+        processImportedBackupText(reader.result);
+        e.target.value = '';
       };
       reader.readAsText(file);
     };
+
+    if ($('btnImportBackupSettings')) {
+      $('btnImportBackupSettings').onclick = () => {
+        if (window.nativePickTextFile) {
+          window.nativePickTextFile(processImportedBackupText);
+        } else if ($('inpImportBackup')) {
+          $('inpImportBackup').value = '';
+          $('inpImportBackup').click();
+        }
+      };
+    }
+
+    if ($('btnShowWelcomeModal')) {
+      $('btnShowWelcomeModal').onclick = () => {
+        if ($('chkDontShowWelcome')) {
+          $('chkDontShowWelcome').checked = window.ExamStorage.isWelcomeDismissed();
+        }
+        if ($('welcomeModal')) $('welcomeModal').classList.remove('hidden');
+      };
+    }
 
     $('btnResetSamples').onclick = () => {
       showConfirm('هل تريد استعادة النماذج الافتراضية للمواد السبع؟', () => {
@@ -3974,12 +4257,18 @@
     }
 
     // ===== الرسالة الترحيبية =====
+    const closeWelcomeModal = () => {
+      if ($('chkDontShowWelcome')) {
+        window.ExamStorage.setWelcomeDismissed($('chkDontShowWelcome').checked);
+      }
+      if ($('welcomeModal')) $('welcomeModal').classList.add('hidden');
+    };
     if ($('btnCloseWelcome')) {
-      $('btnCloseWelcome').onclick = () => $('welcomeModal').classList.add('hidden');
+      $('btnCloseWelcome').onclick = closeWelcomeModal;
     }
     if ($('welcomeModal')) {
       $('welcomeModal').onclick = (e) => {
-        if (e.target === $('welcomeModal')) $('welcomeModal').classList.add('hidden');
+        if (e.target === $('welcomeModal')) closeWelcomeModal();
       };
     }
 
@@ -4108,6 +4397,7 @@
 
     // ===== الربط الأصلي مع أندرويد (طباعة / تصدير / مشاركة / صور / نسخ احتياطي) =====
     const buildPreviewPayload = (ext) => {
+      const exportOpts = { externalExport: ext === 'html' };
       if (state.previewScope === 'all') {
         const sorted = getSortedExamsForPreview();
         if (!sorted.length) {
@@ -4115,7 +4405,7 @@
           return null;
         }
         return {
-          html: window.ExamRenderer.buildAllExamsStandaloneHtml(sorted, state.settings),
+          html: window.ExamRenderer.buildAllExamsStandaloneHtml(sorted, state.settings, exportOpts),
           title: 'All_Exams_A4',
           fname: `All_Exams_A4.${ext}`
         };
@@ -4125,7 +4415,7 @@
       const title = exam.docName || exam.examTitle || 'ExamPaper_A4';
       const safeBase = title.replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_') || 'ExamPaper_A4';
       return {
-        html: window.ExamRenderer.buildStandaloneHtml(exam, state.settings),
+        html: window.ExamRenderer.buildStandaloneHtml(exam, state.settings, exportOpts),
         title,
         fname: `${safeBase}.${ext}`
       };
@@ -4197,12 +4487,15 @@
         if (window.nativePickImage) {
           e.preventDefault();
           window.nativePickImage((dataUrl) => {
-            const exam = getCurrentExam();
-            if (!exam || !dataUrl) return;
-            exam.logo = dataUrl;
-            persistExams();
-            renderEditor();
-            showToast('تم رفع الشعار');
+            if (!dataUrl) return;
+            compressImageDataUrl(dataUrl, (compressed) => {
+              const exam = getCurrentExam();
+              if (!exam) return;
+              exam.logo = compressed;
+              persistExams();
+              renderEditor();
+              showToast('تم رفع الشعار');
+            }, 900, 0.88);
           });
         }
       });
@@ -4215,8 +4508,10 @@
           e.preventDefault();
           window.nativePickImage((dataUrl) => {
             if (!dataUrl) return;
-            state.modalQuestionImage = dataUrl;
-            updateModalImagePreview();
+            compressImageDataUrl(dataUrl, (compressed) => {
+              state.modalQuestionImage = compressed;
+              updateModalImagePreview();
+            });
           });
         }
       });
@@ -4227,25 +4522,7 @@
       importLabel.addEventListener('click', (e) => {
         if (window.nativePickTextFile) {
           e.preventDefault();
-          window.nativePickTextFile((text) => {
-            if (!text) return;
-            try {
-              const parsed = JSON.parse(text);
-              if (Array.isArray(parsed.exams)) {
-                state.exams = parsed.exams;
-                persistExams();
-              }
-              if (parsed.settings) {
-                state.settings = { ...window.ExamStorage.defaultSettings, ...parsed.settings };
-                window.ExamStorage.saveSettings(state.settings);
-                applyTheme();
-              }
-              renderHistory();
-              showToast('تم استيراد النسخة الاحتياطية بنجاح');
-            } catch (_err) {
-              showToast('ملف النسخة الاحتياطية غير صالح');
-            }
-          });
+          window.nativePickTextFile(processImportedBackupText);
         }
       });
     }
@@ -4258,10 +4535,13 @@
 
   // دعم ذكي لزر الرجوع في أندرويد (يغلق النوافذ المنبثقة ثم يعود للرئيسية قبل الخروج)
   window.__handleNativeBack = function () {
-    var modals = ['confirmModal', 'equationModal', 'geometryModal', 'sectionModal', 'questionModal', 'welcomeModal'];
+    var modals = ['importChoiceModal', 'confirmModal', 'equationModal', 'geometryModal', 'sectionModal', 'questionModal', 'welcomeModal'];
     for (var i = 0; i < modals.length; i++) {
       var m = $(modals[i]);
       if (m && !m.classList.contains('hidden')) {
+        if (modals[i] === 'welcomeModal' && $('chkDontShowWelcome')) {
+          window.ExamStorage.setWelcomeDismissed($('chkDontShowWelcome').checked);
+        }
         m.classList.add('hidden');
         return 'handled';
       }
@@ -4282,13 +4562,9 @@
     // فتح التطبيق على الشاشة الرئيسية النظيفة (إنشاء امتحان جديد + النماذج السابقة تحتها)
     navigate('history');
 
-    // إظهار الرسالة الترحيبية عند فتح التطبيق
-    if ($('welcomeModal')) {
+    // إظهار الرسالة الترحيبية عند أول تشغيل فقط (ويمكن إعادة عرضها من الإعدادات)
+    if ($('welcomeModal') && !window.ExamStorage.isWelcomeDismissed()) {
       $('welcomeModal').classList.remove('hidden');
-    }
-
-    if (!window.__isNativeFlutter && 'serviceWorker' in navigator && window.location.protocol.indexOf('http') === 0) {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
     }
   }
 

@@ -133,6 +133,7 @@
             <div class="search-box" style="margin-bottom:8px;">
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
               <input type="text" id="searchInput" placeholder="ابحث باسم النموذج أو المادة أو الصف..." />
+              <button type="button" id="btnClearSearch" class="search-clear-btn hidden" title="مسح البحث" aria-label="مسح البحث">✕</button>
             </div>
             <div id="subjectFilters" class="filter-pills"></div>
           </div>
@@ -310,6 +311,7 @@
                     <button type="button" class="ink-swatch" data-ink="#1E3A8A" style="background:#1E3A8A;" title="كحلي"></button>
                   </div>
                   <div style="display:flex; gap:6px;">
+                    <button type="button" id="btnUndoTeacherPad" class="btn-outline-sm">↶ تراجع</button>
                     <button type="button" id="btnClearTeacherPad" class="btn-outline-sm">مسح</button>
                     <button type="button" id="btnApplyTeacherPad" class="btn-primary-sm">اعتماد الرسم</button>
                   </div>
@@ -655,8 +657,15 @@
           <h2 class="section-title">النسخ الاحتياطي والبيانات</h2>
           <div class="backup-actions">
             <button type="button" id="btnExportBackup" class="btn-secondary">تصدير نسخة احتياطية (JSON)</button>
+            <button type="button" id="btnImportBackupSettings" class="btn-outline">استيراد نسخة احتياطية (JSON)</button>
             <button type="button" id="btnResetSamples" class="btn-danger-outline">استعادة النماذج الافتراضية</button>
           </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">حول التطبيق</h2>
+          <p class="setting-desc" style="margin:0 0 10px; line-height:1.7;">Exam Maker v18 — تصميم وتطوير المهندس عادل محمد. يعمل بالكامل بدون إنترنت.</p>
+          <button type="button" id="btnShowWelcomeModal" class="btn-secondary full-width">عرض الرسالة الترحيبية ومعلومات المطور</button>
         </div>
       </section>
     </main>
@@ -845,6 +854,19 @@
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
         <button type="button" id="btnConfirmCancel" class="btn-outline">إلغاء</button>
         <button type="button" id="btnConfirmOk" class="btn-primary">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة خيارات استيراد النسخة الاحتياطية -->
+  <div id="importChoiceModal" class="modal hidden no-print" role="dialog" aria-modal="true" style="align-items:center; padding:16px;">
+    <div class="card" style="width:100%; max-width:400px; margin:0; padding:18px; border-radius:16px;">
+      <h3 style="margin:0 0 8px; font-size:16px; font-weight:800;">استيراد نسخة احتياطية</h3>
+      <p id="importChoiceMessage" style="margin:0 0 14px; color:var(--text-muted); font-size:13.5px; line-height:1.65;"></p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button type="button" id="btnImportMerge" class="btn-primary full-width">دمج مع النماذج الحالية (الاحتفاظ بالكل)</button>
+        <button type="button" id="btnImportReplace" class="btn-danger-outline full-width">استبدال النماذج الحالية بالكامل</button>
+        <button type="button" id="btnImportCancel" class="btn-outline full-width">إلغاء</button>
       </div>
     </div>
   </div>
@@ -1237,6 +1259,10 @@
       </div>
       <div class="welcome-divider"></div>
       <p class="welcome-dedication">مجاني بالكامل ليكون صدقة جارية عن روح المرحوم والدي محمد حسين صالح . نسألكم الدعاء .</p>
+      <label class="welcome-remember-row">
+        <input type="checkbox" id="chkDontShowWelcome" checked />
+        <span>عدم الإظهار تلقائياً في المرات القادمة</span>
+      </label>
       <button type="button" id="btnCloseWelcome" class="btn-primary welcome-start-btn">ابدأ الآن</button>
     </div>
   </div>
