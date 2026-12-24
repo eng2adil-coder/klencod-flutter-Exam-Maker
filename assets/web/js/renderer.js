@@ -826,13 +826,14 @@ window.ExamRenderer = {
     const footer = this.renderFooterHTML(exam);
     const cutText = isLTR ? '✂ Cut Here' : '✂ قص من هنا';
 
+    const qDividerClass = settings.questionDivider ? ' has-q-divider' : '';
     const halfHtml = `
       <div class="two-up-half">
         <div class="a4-inner-style" style="--paper-accent:${accent};--q-gap:${gap}px;font-size:${fontSize}px;font-family:${fontFam};">
           ${watermarkHtml}
           <div class="a4-frame border-${borderStyle}">
             ${header}
-            <div class="paper-questions">${bodyQs}</div>
+            <div class="paper-questions${qDividerClass}">${bodyQs}</div>
             ${footer}
           </div>
         </div>
@@ -879,7 +880,7 @@ window.ExamRenderer = {
             ${watermarkHtml}
             <div class="a4-frame border-${borderStyle}">
               ${header}
-              <div class="paper-questions">${bodyQs}</div>
+              <div class="paper-questions${settings.questionDivider ? ' has-q-divider' : ''}">${bodyQs}</div>
               ${footer}
               ${pageNumHtml}
             </div>
@@ -962,6 +963,8 @@ window.ExamRenderer = {
   .student-name-line { flex: 1; border-bottom: 1.5px dotted #4B5563; height: 1em; }
   .paper-note { text-align: center; font-weight: 700; font-size: 0.93em; padding: 4px 10px 6px; margin-bottom: 10px; border-bottom: 1px solid #D1D5DB; }
   .paper-questions { flex: 1; display: flex; flex-direction: column; gap: var(--q-gap); }
+  .paper-questions.has-q-divider > .paper-q { position: relative; }
+  .paper-questions.has-q-divider > .paper-q:not(.paper-section-header) + .paper-q::before { content: ""; position: absolute; top: calc(var(--q-gap, 14px) / -2 - 0.5px); left: 6px; right: 6px; border-top: 1px solid #9CA3AF; pointer-events: none; }
   .paper-section-header { margin-top: 4px; margin-bottom: 2px; padding-bottom: 2px; }
   .paper-section-title { display: inline-block; font-size: 1.08em; font-weight: 800; color: var(--paper-accent); border-bottom: 2px solid var(--paper-accent); padding: 0 4px 2px; line-height: 1.45; }
   .paper-section-marks { font-weight: 800; margin-inline-start: 4px; }

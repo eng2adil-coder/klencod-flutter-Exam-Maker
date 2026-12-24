@@ -1961,6 +1961,20 @@ body.dark-mode .paper-viewport {
   break-inside: avoid;
 }
 
+.paper-questions.has-q-divider > .paper-q {
+  position: relative;
+}
+
+.paper-questions.has-q-divider > .paper-q:not(.paper-section-header) + .paper-q::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--q-gap, 14px) / -2 - 0.5px);
+  left: 6px;
+  right: 6px;
+  border-top: 1px solid #9CA3AF;
+  pointer-events: none;
+}
+
 .paper-section-header {
   margin-top: 4px;
   margin-bottom: 2px;

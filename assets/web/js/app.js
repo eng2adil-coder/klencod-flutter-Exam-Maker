@@ -3457,6 +3457,10 @@
       btn.classList.toggle('active', btn.dataset.quickBorder === state.settings.borderStyle);
     });
 
+    if ($('btnQuickDivider')) {
+      $('btnQuickDivider').classList.toggle('active', !!state.settings.questionDivider);
+    }
+
     const badge = $('previewPageBadge');
     if (scope === 'all') {
       const sorted = getSortedExamsForPreview();
@@ -3504,6 +3508,7 @@
     $('setQuestionGap').value = s.questionGap;
     $('lblQuestionGap').textContent = `${s.questionGap} px`;
     $('setFontFamily').value = s.fontFamily || 'Cairo';
+    if ($('setQuestionDivider')) $('setQuestionDivider').checked = !!s.questionDivider;
     $('setWatermark').checked = !!s.watermark;
 
     document.querySelectorAll('[data-set-preview-mode]').forEach((btn) => {
@@ -4043,6 +4048,14 @@
       };
     });
 
+    if ($('btnQuickDivider')) {
+      $('btnQuickDivider').onclick = () => {
+        state.settings.questionDivider = !state.settings.questionDivider;
+        window.ExamStorage.saveSettings(state.settings);
+        renderPreview();
+      };
+    }
+
     $('btnZoomIn').onclick = () => {
       const cur = state.zoomMode === 'fit' ? 0.6 : state.zoomMode;
       state.zoomMode = Math.min(1.4, +(cur + 0.15).toFixed(2));
@@ -4086,6 +4099,12 @@
       state.settings.fontFamily = e.target.value;
       window.ExamStorage.saveSettings(state.settings);
     };
+    if ($('setQuestionDivider')) {
+      $('setQuestionDivider').onchange = (e) => {
+        state.settings.questionDivider = e.target.checked;
+        window.ExamStorage.saveSettings(state.settings);
+      };
+    }
     $('setWatermark').onchange = (e) => {
       state.settings.watermark = e.target.checked;
       window.ExamStorage.saveSettings(state.settings);

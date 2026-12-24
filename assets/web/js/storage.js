@@ -14,6 +14,7 @@ window.ExamStorage = {
     fontFamily: 'Cairo',
     paperAccent: '#111827',
     watermark: false,
+    questionDivider: false,
     previewMode: 'multi',
     defMinistry: 'جمهورية العراق - وزارة التربية',
     defSchool: 'مدرسة الأمل النموذجية',
