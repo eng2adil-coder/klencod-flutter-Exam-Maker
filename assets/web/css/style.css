@@ -3660,6 +3660,62 @@ body.dark-mode .eq-iraq-title {
   line-height: 1.75;
 }
 
+.paper-sub-eq-box {
+  margin: 4px 6px 5px;
+  padding: 5px 10px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.02em;
+  direction: ltr;
+  overflow-wrap: break-word;
+}
+
+.eq-inline-btn {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: rgba(37, 99, 235, 0.08);
+  font-weight: 800;
+  font-size: 15px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sub-eq-toggle-btn {
+  border-color: var(--primary);
+  background: rgba(37, 99, 235, 0.06);
+  font-weight: 700;
+}
+
+.sub-eq-preview-strip {
+  margin-inline-start: 32px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--primary);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+.sub-opts-box .sub-eq-preview-strip {
+  margin-inline-start: 28px;
+}
+
+.sub-eq-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sub-eq-preview-box {
+  min-height: 44px;
+  font-size: 15px;
+  padding: 8px 10px;
+}
+
 .paper-item-after-text {
   margin-top: 4px;
 }

@@ -33,7 +33,7 @@
     eqTokens: [],
     eqHistory: [],
     eqActiveSlotInput: null,
-    eqTarget: { mode: 'cursor', blockIdx: null, blockType: 'equation' }, // cursor | newBlock | editBlock
+    eqTarget: { mode: 'cursor', blockIdx: null, blockType: 'equation', targetEl: null, onSave: null }, // cursor | newBlock | editBlock | subEq
     geoTarget: { blockIdx: null }, // null => add new geometry block, number => edit existing block
     geoScene: null,
     geoDragging: null,
@@ -326,10 +326,11 @@
         subPoetry: Array.isArray(it.subPoetry)
           ? it.subPoetry.map((l) => ({ sadr: String((l && l.sadr) || ''), ajuz: String((l && l.ajuz) || '') }))
           : [],
-        subQuran: typeof it.subQuran === 'string' ? it.subQuran : null
+        subQuran: typeof it.subQuran === 'string' ? it.subQuran : null,
+        subEquations: Array.isArray(it.subEquations) ? it.subEquations.map((s) => String(s || '')) : []
       };
     }
-    return { label: '', text: String(it || ''), afterText: '', marks: '', subLayout: 'cols-2', subOptions: [], subPointsLayout: 'vertical', subPoints: [], subPoetry: [], subQuran: null };
+    return { label: '', text: String(it || ''), afterText: '', marks: '', subLayout: 'cols-2', subOptions: [], subPointsLayout: 'vertical', subPoints: [], subPoetry: [], subQuran: null, subEquations: [] };
   }
 
   function freezeBranchLabels(items, branchLetters) {
@@ -370,8 +371,9 @@
       .map((l) => ({ sadr: String(l.sadr || '').trim(), ajuz: String(l.ajuz || '').trim() }))
       .filter((l) => l.sadr || l.ajuz);
     const cleanQuran = typeof obj.subQuran === 'string' ? obj.subQuran.trim() : '';
-    if (!cleanText && !cleanAfterText && !cleanSubPoints.length && !cleanSubs.length && !cleanPoetry.length && !cleanQuran) return null;
-    if (!cleanLabel && !cleanAfterText && !cleanSubPoints.length && !cleanSubs.length && !cleanPoetry.length && !cleanQuran && !cleanMarks) return cleanText;
+    const cleanSubEqs = obj.subEquations.map((s) => s.trim()).filter(Boolean);
+    if (!cleanText && !cleanAfterText && !cleanSubPoints.length && !cleanSubs.length && !cleanPoetry.length && !cleanQuran && !cleanSubEqs.length) return null;
+    if (!cleanLabel && !cleanAfterText && !cleanSubPoints.length && !cleanSubs.length && !cleanPoetry.length && !cleanQuran && !cleanSubEqs.length && !cleanMarks) return cleanText;
     const res = { text: cleanText };
     if (cleanLabel) res.label = cleanLabel;
     if (cleanAfterText) res.afterText = cleanAfterText;
@@ -386,6 +388,7 @@
     }
     if (cleanPoetry.length) res.subPoetry = cleanPoetry;
     if (cleanQuran) res.subQuran = cleanQuran;
+    if (cleanSubEqs.length) res.subEquations = cleanSubEqs;
     return res;
   }
 
@@ -401,6 +404,48 @@
       autoGrowTextarea(ta);
     };
     return ta;
+  }
+
+  const FORMULA_SYNTAX_RE = /\[(frac|sqrt|nthroot|vec|bar|abs|log|comb|perm|iso|int|sum|lim|matrix|det|sys|arrow|rev):|\^\[|_\[/;
+
+  function hasFormulaSyntax(text) {
+    return !!(text && FORMULA_SYNTAX_RE.test(String(text)));
+  }
+
+  function createInlineEqPreview(initialText) {
+    const strip = document.createElement('div');
+    strip.className = 'sub-eq-preview-strip hidden';
+    const curExam = getCurrentExam();
+    strip.setAttribute('dir', (curExam && curExam.dir === 'ltr') ? 'ltr' : 'rtl');
+    const update = (val) => {
+      if (hasFormulaSyntax(val)) {
+        strip.innerHTML = window.ExamSymbols.formatRichText(val);
+        strip.classList.remove('hidden');
+      } else {
+        strip.innerHTML = '';
+        strip.classList.add('hidden');
+      }
+    };
+    update(initialText || '');
+    return { el: strip, update };
+  }
+
+  function createInlineEqBtn(targetEl, titleTxt) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'q-ctrl-btn eq-inline-btn';
+    btn.title = titleTxt || 'إدراج معادلة في النص';
+    btn.setAttribute('aria-label', titleTxt || 'إدراج معادلة في النص');
+    btn.textContent = '∑';
+    btn.onclick = () => {
+      state.lastFocusedInput = targetEl;
+      openEquationModal({
+        mode: 'cursor',
+        targetEl,
+        blockType: 'equation'
+      });
+    };
+    return btn;
   }
 
   function buildEditableItemCard({
@@ -438,12 +483,16 @@
       lblEl.textContent = label;
     }
 
+    const mainPreview = createInlineEqPreview(itemObj.text);
     const ta = createAutoGrowTa(itemObj.text, placeholder, extraTaClass);
     ta.oninput = () => {
       itemObj.text = ta.value;
       autoGrowTextarea(ta);
+      mainPreview.update(ta.value);
       if (onChange) onChange();
     };
+
+    const mainEqBtn = createInlineEqBtn(ta, 'إدراج معادلة داخل نص الفرع / النقطة');
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
@@ -467,23 +516,39 @@
 
     row.appendChild(lblEl);
     row.appendChild(ta);
+    row.appendChild(mainEqBtn);
     row.appendChild(marksInp);
     row.appendChild(delBtn);
     card.appendChild(row);
+    card.appendChild(mainPreview.el);
 
     if (allowSubOptions) {
       if (!Array.isArray(itemObj.subOptions)) itemObj.subOptions = [];
       if (!Array.isArray(itemObj.subPoints)) itemObj.subPoints = [];
       if (!Array.isArray(itemObj.subPoetry)) itemObj.subPoetry = [];
+      if (!Array.isArray(itemObj.subEquations)) itemObj.subEquations = [];
       if (typeof itemObj.subQuran !== 'string') itemObj.subQuran = null;
       if (!itemObj.subLayout) itemObj.subLayout = 'cols-2';
       if (!itemObj.subPointsLayout) itemObj.subPointsLayout = 'vertical';
 
       const hasQuranBox = typeof itemObj.subQuran === 'string';
       const hasAfterBox = hasQuranBox || itemObj.subPoetry.length > 0 || !!itemObj.showAfterText || !!(itemObj.afterText && itemObj.afterText.trim());
-      if (!hasQuranBox || itemObj.subPoetry.length === 0 || itemObj.subPoints.length === 0 || itemObj.subOptions.length === 0 || !hasAfterBox) {
+      if (itemObj.subEquations.length === 0 || !hasQuranBox || itemObj.subPoetry.length === 0 || itemObj.subPoints.length === 0 || itemObj.subOptions.length === 0 || !hasAfterBox) {
         const toggleWrap = document.createElement('div');
         toggleWrap.className = 'sub-opt-toggle-wrap';
+
+        if (itemObj.subEquations.length === 0) {
+          const addSubEqBtn = document.createElement('button');
+          addSubEqBtn.type = 'button';
+          addSubEqBtn.className = 'sub-opt-toggle-btn sub-eq-toggle-btn';
+          addSubEqBtn.textContent = '+ إضافة معادلة';
+          addSubEqBtn.onclick = () => {
+            itemObj.subEquations = [''];
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+          toggleWrap.appendChild(addSubEqBtn);
+        }
 
         if (!hasQuranBox) {
           const addQuranBtn = document.createElement('button');
@@ -551,6 +616,107 @@
         }
 
         card.appendChild(toggleWrap);
+      }
+
+      if (itemObj.subEquations.length > 0) {
+        const eqBox = document.createElement('div');
+        eqBox.className = 'sub-opts-box sub-eq-box';
+
+        const eqHead = document.createElement('div');
+        eqHead.className = 'sub-opts-head';
+        eqHead.innerHTML = `
+          <span class="field-label" style="font-size:11.5px;">∑ معادلات داخل الفرع / النقطة:</span>
+          <button type="button" class="q-ctrl-btn danger" data-eqact="clearSubEqs" title="إزالة جميع المعادلات">✕</button>
+        `;
+        eqHead.querySelector('[data-eqact="clearSubEqs"]').onclick = () => {
+          itemObj.subEquations = [];
+          if (onChange) onChange();
+          if (onRerender) onRerender();
+        };
+        eqBox.appendChild(eqHead);
+
+        const eqList = document.createElement('div');
+        eqList.className = 'sub-opts-list';
+        itemObj.subEquations.forEach((eqVal, eIdx) => {
+          const eqItem = document.createElement('div');
+          eqItem.className = 'sub-eq-item-card';
+
+          const eqPrev = document.createElement('div');
+          eqPrev.className = 'eq-preview-box sub-eq-preview-box';
+          eqPrev.innerHTML = eqVal && eqVal.trim()
+            ? window.ExamSymbols.formatRichText(eqVal)
+            : '<span style="color:#9CA3AF;font-size:12px;">معادلة فارغة — اضغط «محرر بصري» أو اكتب الصيغة</span>';
+
+          const eqRow = document.createElement('div');
+          eqRow.className = 'q-block-inline-row';
+
+          const eqInp = document.createElement('input');
+          eqInp.type = 'text';
+          eqInp.className = 'input';
+          eqInp.dir = 'ltr';
+          eqInp.style.flex = '1';
+          eqInp.value = eqVal || '';
+          eqInp.placeholder = 'اكتب صيغة المعادلة...';
+          eqInp.onfocus = () => { state.lastFocusedInput = eqInp; };
+          eqInp.oninput = () => {
+            itemObj.subEquations[eIdx] = eqInp.value;
+            eqPrev.innerHTML = eqInp.value.trim()
+              ? window.ExamSymbols.formatRichText(eqInp.value)
+              : '<span style="color:#9CA3AF;font-size:12px;">معادلة فارغة — اضغط «محرر بصري» أو اكتب الصيغة</span>';
+            if (onChange) onChange();
+          };
+
+          const eqEditBtn = document.createElement('button');
+          eqEditBtn.type = 'button';
+          eqEditBtn.className = 'btn-outline-sm';
+          eqEditBtn.textContent = 'محرر بصري';
+          eqEditBtn.onclick = () => {
+            openEquationModal({
+              mode: 'subEq',
+              blockType: 'equation',
+              initialText: itemObj.subEquations[eIdx] || '',
+              subEqActionLabel: 'حفظ المعادلة في الفرع',
+              onSave: (newEq) => {
+                itemObj.subEquations[eIdx] = newEq;
+                if (onChange) onChange();
+                if (onRerender) onRerender();
+              }
+            });
+          };
+
+          const eqDel = document.createElement('button');
+          eqDel.type = 'button';
+          eqDel.className = 'q-ctrl-btn danger';
+          eqDel.title = 'حذف المعادلة';
+          eqDel.textContent = '✕';
+          eqDel.onclick = () => {
+            itemObj.subEquations.splice(eIdx, 1);
+            if (onChange) onChange();
+            if (onRerender) onRerender();
+          };
+
+          eqRow.appendChild(eqInp);
+          eqRow.appendChild(eqEditBtn);
+          eqRow.appendChild(eqDel);
+          eqItem.appendChild(eqPrev);
+          eqItem.appendChild(eqRow);
+          eqList.appendChild(eqItem);
+        });
+        eqBox.appendChild(eqList);
+
+        const addMoreEqBtn = document.createElement('button');
+        addMoreEqBtn.type = 'button';
+        addMoreEqBtn.className = 'btn-outline-sm';
+        addMoreEqBtn.style.alignSelf = 'flex-start';
+        addMoreEqBtn.textContent = '+ إضافة معادلة أخرى';
+        addMoreEqBtn.onclick = () => {
+          itemObj.subEquations.push('');
+          if (onChange) onChange();
+          if (onRerender) onRerender();
+        };
+        eqBox.appendChild(addMoreEqBtn);
+
+        card.appendChild(eqBox);
       }
 
       if (hasQuranBox) {
@@ -686,6 +852,9 @@
         }
         afterBox.appendChild(afterHead);
 
+        const afterPreview = createInlineEqPreview(itemObj.afterText || '');
+        const afterRow = document.createElement('div');
+        afterRow.className = 'dyn-row sub-opt-row';
         const afterTa = createAutoGrowTa(
           itemObj.afterText || '',
           'مثال: انطلق من قول الشاعر، واكتب بأسلوبك... أو أعرب ما تحته خط...',
@@ -694,9 +863,13 @@
         afterTa.oninput = () => {
           itemObj.afterText = afterTa.value;
           autoGrowTextarea(afterTa);
+          afterPreview.update(afterTa.value);
           if (onChange) onChange();
         };
-        afterBox.appendChild(afterTa);
+        afterRow.appendChild(afterTa);
+        afterRow.appendChild(createInlineEqBtn(afterTa, 'إدراج معادلة في نص أسفل الفرع'));
+        afterBox.appendChild(afterRow);
+        afterBox.appendChild(afterPreview.el);
         card.appendChild(afterBox);
       }
 
@@ -740,6 +913,7 @@
           pLbl.className = 'dyn-label';
           pLbl.textContent = `${pIdx + 1}-`;
 
+          const pPreview = createInlineEqPreview(pVal);
           const pTa = createAutoGrowTa(
             pVal,
             itemObj.subPointsLayout === 'horizontal' ? 'اكتب المصطلح أو النقطة هنا...' : 'اكتب نص النقطة هنا...',
@@ -748,6 +922,7 @@
           pTa.oninput = () => {
             itemObj.subPoints[pIdx] = pTa.value;
             autoGrowTextarea(pTa);
+            pPreview.update(pTa.value);
             if (onChange) onChange();
           };
 
@@ -763,8 +938,10 @@
 
           pRow.appendChild(pLbl);
           pRow.appendChild(pTa);
+          pRow.appendChild(createInlineEqBtn(pTa, 'إدراج معادلة داخل النقطة الفرعية'));
           pRow.appendChild(pDel);
           spList.appendChild(pRow);
+          spList.appendChild(pPreview.el);
         });
         spBox.appendChild(spList);
 
@@ -830,10 +1007,12 @@
             ? `${sIdx + 1}-`
             : `${branchLetters[sIdx] || (sIdx + 1)})`;
 
+          const sPreview = createInlineEqPreview(sVal);
           const sTa = createAutoGrowTa(sVal, 'اكتب الخيار هنا...', 'sub-opt-ta');
           sTa.oninput = () => {
             itemObj.subOptions[sIdx] = sTa.value;
             autoGrowTextarea(sTa);
+            sPreview.update(sTa.value);
             if (onChange) onChange();
           };
 
@@ -849,8 +1028,10 @@
 
           sRow.appendChild(sLbl);
           sRow.appendChild(sTa);
+          sRow.appendChild(createInlineEqBtn(sTa, 'إدراج معادلة داخل الخيار الفرعي'));
           sRow.appendChild(sDel);
           subList.appendChild(sRow);
+          subList.appendChild(sPreview.el);
         });
         subBox.appendChild(subList);
 
@@ -2418,7 +2599,7 @@
       if ((b.text && String(b.text).trim()) || (b.beforeText && String(b.beforeText).trim()) || (b.afterText && String(b.afterText).trim())) return true;
       if (Array.isArray(b.items) && b.items.some((it) => {
         const o = itemToObj(it);
-        return o.text.trim() || o.afterText.trim() || o.subPoints.some((s) => s.trim()) || o.subOptions.some((s) => s.trim()) || o.subPoetry.some((l) => l.sadr.trim() || l.ajuz.trim()) || (typeof o.subQuran === 'string' && o.subQuran.trim());
+        return o.text.trim() || o.afterText.trim() || o.subPoints.some((s) => s.trim()) || o.subOptions.some((s) => s.trim()) || o.subPoetry.some((l) => l.sadr.trim() || l.ajuz.trim()) || (typeof o.subQuran === 'string' && o.subQuran.trim()) || o.subEquations.some((s) => s.trim());
       })) return true;
       if (Array.isArray(b.lines) && b.lines.some((l) => (l.sadr && l.sadr.trim()) || (l.ajuz && l.ajuz.trim()))) return true;
       if (Array.isArray(b.pairs) && b.pairs.some((p) => (p.a && p.a.trim()) || (p.b && p.b.trim()))) return true;
@@ -2864,7 +3045,9 @@
     state.eqTarget = {
       mode: opts.mode || 'cursor',
       blockIdx: (opts.blockIdx !== undefined ? opts.blockIdx : null),
-      blockType: opts.blockType || 'equation'
+      blockType: opts.blockType || 'equation',
+      targetEl: opts.targetEl || null,
+      onSave: typeof opts.onSave === 'function' ? opts.onSave : null
     };
     state.eqHistory = [];
     state.eqTokens = [];
@@ -2897,7 +3080,9 @@
       : 'محرر المعادلات السريع (رياضيات • فيزياء • كيمياء)';
     $('btnInsertEq').textContent = state.eqTarget.mode === 'editBlock'
       ? 'حفظ تعديل المعادلة'
-      : (state.eqTarget.mode === 'newBlock' ? 'إضافة ككتلة معادلة' : 'إدراج المعادلة في النص');
+      : (state.eqTarget.mode === 'newBlock'
+          ? 'إضافة ككتلة معادلة'
+          : (state.eqTarget.mode === 'subEq' ? (opts.subEqActionLabel || 'حفظ المعادلة في الفرع') : 'إدراج المعادلة في النص'));
 
     var initText = (opts.initialText || '').trim();
     var singleFrac = initText.match(/^\[frac:([^|\[\]]+)\|([^\[\]]+)\]$/);
@@ -3765,7 +3950,7 @@
     $('qType').onchange = (e) => {
       const hasTypedDyn = (state.modalDynItems || []).some((it) => {
         const o = itemToObj(it);
-        return o.text.trim() || o.afterText.trim() || o.subPoints.some((s) => s.trim()) || o.subOptions.some((s) => s.trim()) || o.subPoetry.some((l) => l.sadr.trim() || l.ajuz.trim()) || (typeof o.subQuran === 'string' && o.subQuran.trim());
+        return o.text.trim() || o.afterText.trim() || o.subPoints.some((s) => s.trim()) || o.subOptions.some((s) => s.trim()) || o.subPoetry.some((l) => l.sadr.trim() || l.ajuz.trim()) || (typeof o.subQuran === 'string' && o.subQuran.trim()) || o.subEquations.some((s) => s.trim());
       });
       const preservedPoetry = [...document.querySelectorAll('.poetry-row')]
         .filter((r) => r.querySelector('.poetry-sadr'))
@@ -4397,10 +4582,14 @@
         } else if (state.eqTarget.mode === 'editBlock' && state.modalBlocks[state.eqTarget.blockIdx]) {
           state.modalBlocks[state.eqTarget.blockIdx].text = eq;
           renderModalBlocks();
+        } else if (state.eqTarget.mode === 'subEq' && typeof state.eqTarget.onSave === 'function') {
+          state.eqTarget.onSave(eq);
         } else {
-          const target = state.lastFocusedInput && document.body.contains(state.lastFocusedInput)
-            ? state.lastFocusedInput
-            : $('qText');
+          const target = (state.eqTarget.targetEl && document.body.contains(state.eqTarget.targetEl))
+            ? state.eqTarget.targetEl
+            : (state.lastFocusedInput && document.body.contains(state.lastFocusedInput)
+                ? state.lastFocusedInput
+                : $('qText'));
           insertAtCursor(target, eq);
         }
         $('equationModal').classList.add('hidden');
