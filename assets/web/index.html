@@ -534,7 +534,7 @@
               <span class="setting-title">حجم الخط الأساسي</span>
               <span id="lblFontSize" class="badge-val">14 px</span>
             </div>
-            <input type="range" id="setFontSize" min="11" max="20" step="1" value="14" class="range-input" />
+            <input type="range" id="setFontSize" min="11" max="24" step="1" value="14" class="range-input" />
           </div>
 
           <div class="setting-block">
@@ -542,7 +542,7 @@
               <span class="setting-title">المسافة بين الأسئلة</span>
               <span id="lblQuestionGap" class="badge-val">14 px</span>
             </div>
-            <input type="range" id="setQuestionGap" min="6" max="30" step="2" value="14" class="range-input" />
+            <input type="range" id="setQuestionGap" min="6" max="40" step="2" value="14" class="range-input" />
           </div>
 
           <div class="setting-block">
@@ -589,6 +589,17 @@
             </div>
             <label class="switch">
               <input type="checkbox" id="setQuestionDivider" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">تكبير الخط وملء الورقة تلقائياً</div>
+              <div class="setting-desc">استغلال الفراغ أسفل الورقة بتكبير متوازن للخط والمسافات في الصفحة الواحدة</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setAutoFillPage" />
               <span class="slider"></span>
             </label>
           </div>
@@ -1263,13 +1274,44 @@
           </div>
         </div>
 
+        <!-- موضع الشكل في الورقة والنص/المعادلات المجاورة -->
+        <div class="geo-align-panel">
+          <div class="geo-align-head">
+            <span class="field-label" style="margin:0;">موضع الشكل في ورقة الامتحان</span>
+            <div class="geo-align-pills" id="geoAlignPills">
+              <button type="button" class="mini-pill active" data-geo-align="center">وسط الورقة</button>
+              <button type="button" class="mini-pill" data-geo-align="left">أقصى اليسار (نص مجاور)</button>
+              <button type="button" class="mini-pill" data-geo-align="right">أقصى اليمين (نص مجاور)</button>
+            </div>
+          </div>
+          <div id="geoSideTextWrap" class="geo-side-text-wrap hidden">
+            <div class="geo-subpanel-head" style="margin-bottom:5px;">
+              <label class="field-label" style="margin:0;">النص / المعادلات المجاورة للشكل (اختياري)</label>
+              <button type="button" id="btnGeoSideEq" class="btn-outline-sm">∑ إدراج معادلة / رمز</button>
+            </div>
+            <textarea id="geoSideTextInput" class="textarea" rows="3" enterkeyhint="enter" placeholder="اتركه فارغاً ليظهر الشكل تلقائياً بجانب نص السؤال، أو اكتب هنا المعادلات والأرقام المجاورة للشكل..."></textarea>
+          </div>
+        </div>
+
         <div class="form-group full" style="margin-top:8px;">
           <label class="field-label">تسمية / تعليق أسفل الرسم (اختياري)</label>
-          <input type="text" id="geoCaptionInput" class="input" placeholder="مثال: الشكل (1) مثلث قائم الزاوية في B" />
+          <input type="text" id="geoCaptionInput" class="input" placeholder="مثال: الشكل (1) دائرة كهربائية أو مثلث قائم الزاوية" />
+        </div>
+
+        <!-- تحرير عناصر الدائرة الكهربائية (يظهر عند اختيار دائرة كهربائية) -->
+        <div id="geoCircuitPanel" class="geo-subpanel hidden">
+          <div class="geo-subpanel-head">
+            <span class="field-label" style="margin:0;">⚡ عناصر وفروع الدائرة الكهربائية (مقاومة، بطارية، متسعة، سهم تيار...)</span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="btnGeoAddCircuitNode" class="btn-outline-sm">+ عقدة</button>
+              <button type="button" id="btnGeoAddCircuitComp" class="btn-secondary-sm">+ إضافة عنصر</button>
+            </div>
+          </div>
+          <div id="geoCircuitEditor" class="geo-circuit-editor"></div>
         </div>
 
         <!-- تحرير الرؤوس وجميع الزوايا -->
-        <div class="geo-subpanel">
+        <div id="geoVerticesPanel" class="geo-subpanel">
           <div class="geo-subpanel-head">
             <span class="field-label" style="margin:0;">الرؤوس والزوايا (قائمة 90° / حادة / منفرجة / رموز)</span>
             <div style="display:flex; gap:6px;">
@@ -1281,7 +1323,7 @@
         </div>
 
         <!-- تحرير تسميات الأضلاع -->
-        <div class="geo-subpanel">
+        <div id="geoEdgesPanel" class="geo-subpanel">
           <div class="geo-subpanel-head">
             <span class="field-label" style="margin:0;">تسميات الأضلاع / الأبعاد</span>
           </div>

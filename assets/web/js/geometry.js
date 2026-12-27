@@ -159,7 +159,120 @@ window.ExamGeometry = {
         { x: 265, y: 205, label: 'h = 10 cm', showAngle: false, angleType: 'arc', angleText: '' }
       ],
       edgeLabels: ['r = 3 cm', 'h = 10 cm']
+    },
+    {
+      id: 'circuit_kirchhoff',
+      name: '⚡ دائرة كهربائية (حلقتين - كيرشوف)',
+      kind: 'circuit',
+      closed: false,
+      fill: false,
+      stroke: '#111827',
+      points: [
+        { x: 64, y: 52, label: 'A' },
+        { x: 200, y: 52, label: 'B' },
+        { x: 336, y: 52, label: 'C' },
+        { x: 336, y: 208, label: 'D' },
+        { x: 200, y: 208, label: 'E' },
+        { x: 64, y: 208, label: 'F' }
+      ],
+      edgeLabels: [],
+      components: [
+        { from: 0, to: 5, type: 'battery', label: 'V₁', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.25 },
+        { from: 0, to: 1, type: 'resistor', label: '1 Ohm', polarity: 1, labelSide: 'out', currentLabel: 'I₁', currentDir: 1, currentPos: 0.82 },
+        { from: 1, to: 4, type: 'resistor', label: '1 Ohm', polarity: 1, labelSide: 'left', currentLabel: 'I₂', currentDir: 1, currentPos: 0.20 },
+        { from: 2, to: 1, type: 'resistor', label: '2 Ohms', polarity: 1, labelSide: 'out', currentLabel: 'I₃', currentDir: 1, currentPos: 0.82 },
+        { from: 2, to: 3, type: 'battery', label: 'V₂', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.25 },
+        { from: 5, to: 4, type: 'wire', label: '', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 },
+        { from: 4, to: 3, type: 'wire', label: '', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 }
+      ]
+    },
+    {
+      id: 'circuit_series',
+      name: '⚡ دائرة كهربائية (ربط توالي)',
+      kind: 'circuit',
+      closed: false,
+      fill: false,
+      stroke: '#111827',
+      points: [
+        { x: 70, y: 56, label: 'A' },
+        { x: 330, y: 56, label: 'B' },
+        { x: 330, y: 204, label: 'C' },
+        { x: 70, y: 204, label: 'D' }
+      ],
+      edgeLabels: [],
+      components: [
+        { from: 0, to: 3, type: 'battery', label: 'V = 12 V', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.25 },
+        { from: 0, to: 1, type: 'resistor', label: 'R₁ = 4 Ω', polarity: 1, labelSide: 'out', currentLabel: 'I', currentDir: 1, currentPos: 0.80 },
+        { from: 1, to: 2, type: 'resistor', label: 'R₂ = 2 Ω', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 },
+        { from: 3, to: 2, type: 'switch_closed', label: 'K', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 }
+      ]
+    },
+    {
+      id: 'circuit_parallel',
+      name: '⚡ دائرة كهربائية (ربط توازي)',
+      kind: 'circuit',
+      closed: false,
+      fill: false,
+      stroke: '#111827',
+      points: [
+        { x: 66, y: 52, label: 'A' },
+        { x: 206, y: 52, label: 'B' },
+        { x: 334, y: 52, label: 'C' },
+        { x: 334, y: 208, label: 'D' },
+        { x: 206, y: 208, label: 'E' },
+        { x: 66, y: 208, label: 'F' }
+      ],
+      edgeLabels: [],
+      components: [
+        { from: 0, to: 5, type: 'battery', label: 'ΔV', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.25 },
+        { from: 0, to: 1, type: 'ammeter', label: '', polarity: 1, labelSide: 'out', currentLabel: 'I', currentDir: 1, currentPos: 0.82 },
+        { from: 1, to: 4, type: 'resistor', label: 'R₁ = 6 Ω', polarity: 1, labelSide: 'left', currentLabel: 'I₁', currentDir: 1, currentPos: 0.20 },
+        { from: 1, to: 2, type: 'wire', label: '', polarity: 1, labelSide: 'out', currentLabel: 'I₂', currentDir: 1, currentPos: 0.55 },
+        { from: 2, to: 3, type: 'resistor', label: 'R₂ = 3 Ω', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 },
+        { from: 5, to: 4, type: 'switch_closed', label: 'K', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 },
+        { from: 4, to: 3, type: 'wire', label: '', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 }
+      ]
+    },
+    {
+      id: 'circuit_capacitors',
+      name: '⚡ دائرة متسعات (توالي / توازي)',
+      kind: 'circuit',
+      closed: false,
+      fill: false,
+      stroke: '#111827',
+      points: [
+        { x: 66, y: 52, label: 'A' },
+        { x: 206, y: 52, label: 'B' },
+        { x: 334, y: 52, label: 'C' },
+        { x: 334, y: 208, label: 'D' },
+        { x: 206, y: 208, label: 'E' },
+        { x: 66, y: 208, label: 'F' }
+      ],
+      edgeLabels: [],
+      components: [
+        { from: 0, to: 5, type: 'battery', label: 'ΔV', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.25 },
+        { from: 0, to: 1, type: 'capacitor', label: 'C₁ = 4 μF', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 },
+        { from: 1, to: 4, type: 'capacitor', label: 'C₂ = 6 μF', polarity: 1, labelSide: 'left', currentLabel: '', currentDir: 0, currentPos: 0.5 },
+        { from: 1, to: 2, type: 'wire', label: '', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 },
+        { from: 2, to: 3, type: 'capacitor', label: 'C₃ = 3 μF', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 },
+        { from: 5, to: 4, type: 'switch_open', label: 'K', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 },
+        { from: 4, to: 3, type: 'wire', label: '', polarity: 1, labelSide: 'out', currentLabel: '', currentDir: 0, currentPos: 0.5 }
+      ]
     }
+  ],
+
+  circuitComponentTypes: [
+    { value: 'resistor', label: 'مقاومة (R)' },
+    { value: 'battery', label: 'بطارية / مصدر (+ / -)' },
+    { value: 'capacitor', label: 'متسعة (C)' },
+    { value: 'inductor', label: 'ملف / محث (L)' },
+    { value: 'switch_open', label: 'مفتاح مفتوح' },
+    { value: 'switch_closed', label: 'مفتاح مغلق' },
+    { value: 'ammeter', label: 'أميتر (A)' },
+    { value: 'voltmeter', label: 'فولتميتر (V)' },
+    { value: 'lamp', label: 'مصباح كهربائي' },
+    { value: 'ac', label: 'مصدر متناوب (~)' },
+    { value: 'wire', label: 'سلك توصيل' }
   ],
 
   esc(s) {
@@ -179,9 +292,10 @@ window.ExamGeometry = {
       kind: found.kind,
       closed: found.closed,
       fill: found.fill,
-      stroke: '#1E3A8A',
+      stroke: found.stroke || '#1E3A8A',
       points: found.points,
-      edgeLabels: found.edgeLabels
+      edgeLabels: found.edgeLabels || [],
+      components: found.components || []
     }));
   },
 
@@ -190,11 +304,197 @@ window.ExamGeometry = {
       width: 400,
       height: 260,
       paperWidthPct: 68,
+      align: 'center',
+      sideText: '',
       caption: '',
       showGridOnExport: false,
       selectedShapeIndex: 0,
       shapes: [this.clonePreset(presetId)]
     };
+  },
+
+  buildCircuitSVG(shape, isSel, interactive, font) {
+    const pts = shape.points || [];
+    const comps = shape.components || [];
+    const stroke = shape.stroke || '#111827';
+    const sw = isSel ? 2.4 : 2.1;
+    if (!pts.length || !comps.length) return '';
+
+    const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+    const cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+    const degMap = {};
+    const out = [];
+
+    const pickNormal = (p1, p2, side) => {
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const n1 = { x: -dy / len, y: dx / len };
+      const n2 = { x: dy / len, y: -dx / len };
+      if (side === 'left') {
+        if (Math.abs(dx) < Math.abs(dy)) return n1.x <= n2.x ? n1 : n2;
+        return n1.y <= n2.y ? n1 : n2;
+      }
+      if (side === 'right') {
+        if (Math.abs(dx) < Math.abs(dy)) return n1.x >= n2.x ? n1 : n2;
+        return n1.y >= n2.y ? n1 : n2;
+      }
+      const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+      const d1 = (mx + n1.x * 12 - cx) ** 2 + (my + n1.y * 12 - cy) ** 2;
+      const d2 = (mx + n2.x * 12 - cx) ** 2 + (my + n2.y * 12 - cy) ** 2;
+      if (Math.abs(d1 - d2) < 4) {
+        return Math.abs(dx) < Math.abs(dy) ? (n1.x <= n2.x ? n1 : n2) : (n1.y <= n2.y ? n1 : n2);
+      }
+      return d1 >= d2 ? n1 : n2;
+    };
+
+    comps.forEach((c) => {
+      const p1 = pts[c.from];
+      const p2 = pts[c.to];
+      if (!p1 || !p2) return;
+      degMap[c.from] = (degMap[c.from] || 0) + 1;
+      degMap[c.to] = (degMap[c.to] || 0) + 1;
+
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 10) return;
+      const ux = dx / len, uy = dy / len;
+      const ang = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const norm = pickNormal(p1, p2, c.labelSide || 'out');
+
+      // إذا كان هناك سهم تيار على نفس الفرع، نزح العنصر قليلاً للجهة المعاكسة حتى لا يتداخل مع السهم
+      let compT = 0.5;
+      const hasArrow = Number(c.currentDir || 0) !== 0;
+      const arrT = typeof c.currentPos === 'number' ? c.currentPos : 0.80;
+      if (hasArrow && c.type !== 'wire') {
+        if (arrT > 0.65) compT = 0.42;
+        else if (arrT < 0.35) compT = 0.58;
+      }
+      const compX = p1.x + dx * compT;
+      const compY = p1.y + dy * compT;
+      const halfSpanMap = {
+        wire: 0,
+        resistor: Math.min(22, len * 0.24),
+        capacitor: 5,
+        battery: 6,
+        inductor: Math.min(22, len * 0.24),
+        switch_open: 15,
+        switch_closed: 15,
+        ammeter: 14,
+        voltmeter: 14,
+        lamp: 14,
+        ac: 14
+      };
+      const hs = halfSpanMap[c.type] !== undefined ? halfSpanMap[c.type] : 0;
+
+      if (c.type === 'wire' || hs === 0) {
+        out.push(`<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/>`);
+      } else {
+        const s1x = compX - ux * hs, s1y = compY - uy * hs;
+        const s2x = compX + ux * hs, s2y = compY + uy * hs;
+        out.push(`<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${s1x.toFixed(1)}" y2="${s1y.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/>`);
+        out.push(`<line x1="${s2x.toFixed(1)}" y1="${s2y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/>`);
+
+        if (c.type === 'resistor') {
+          const z = hs;
+          const amp = 8;
+          const step = (2 * z) / 6;
+          let d = `M ${(-z).toFixed(1)},0`;
+          for (let k = 0; k < 6; k++) {
+            const xPeak = -z + (k + 0.5) * step;
+            const yPeak = k % 2 === 0 ? -amp : amp;
+            d += ` L ${xPeak.toFixed(1)},${yPeak.toFixed(1)}`;
+          }
+          d += ` L ${z.toFixed(1)},0`;
+          out.push(`<g transform="translate(${compX.toFixed(1)},${compY.toFixed(1)}) rotate(${ang.toFixed(2)})"><path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/></g>`);
+        } else if (c.type === 'capacitor') {
+          out.push(`<g transform="translate(${compX.toFixed(1)},${compY.toFixed(1)}) rotate(${ang.toFixed(2)})"><line x1="-5" y1="-13" x2="-5" y2="13" stroke="${stroke}" stroke-width="2.5"/><line x1="5" y1="-13" x2="5" y2="13" stroke="${stroke}" stroke-width="2.5"/></g>`);
+        } else if (c.type === 'battery') {
+          const pol = Number(c.polarity) === -1 ? -1 : 1;
+          // pol=1 => القطب الموجب الطويل جهة from (-6) والسالب السميك جهة to (+6)
+          const posX = pol === 1 ? -5 : 5;
+          const negX = pol === 1 ? 5 : -5;
+          out.push(`<g transform="translate(${compX.toFixed(1)},${compY.toFixed(1)}) rotate(${ang.toFixed(2)})"><line x1="${posX}" y1="-15" x2="${posX}" y2="15" stroke="${stroke}" stroke-width="2.2"/><line x1="${negX}" y1="-7.5" x2="${negX}" y2="7.5" stroke="${stroke}" stroke-width="3.8"/></g>`);
+          // إشارة + و - أفقية دائماً وغير مقلوبة
+          const pxSign = compX + ux * (posX + (pol === 1 ? -9 : 9)) + norm.x * 13;
+          const pySign = compY + uy * (posX + (pol === 1 ? -9 : 9)) + norm.y * 13 + 4;
+          const nxSign = compX + ux * (negX + (pol === 1 ? 9 : -9)) + norm.x * 13;
+          const nySign = compY + uy * (negX + (pol === 1 ? 9 : -9)) + norm.y * 13 + 4;
+          out.push(`<text x="${pxSign.toFixed(1)}" y="${pySign.toFixed(1)}" text-anchor="middle" font-size="13" fill="#DC2626" ${font}>+</text>`);
+          out.push(`<text x="${nxSign.toFixed(1)}" y="${nySign.toFixed(1)}" text-anchor="middle" font-size="13" fill="${stroke}" ${font}>−</text>`);
+        } else if (c.type === 'inductor') {
+          const z = hs;
+          const rArc = (2 * z) / 8;
+          let d = `M ${(-z).toFixed(1)},0`;
+          for (let k = 0; k < 4; k++) {
+            const xEnd = -z + (k + 1) * (2 * rArc);
+            d += ` A ${rArc.toFixed(1)},${(rArc * 1.15).toFixed(1)} 0 0,1 ${xEnd.toFixed(1)},0`;
+          }
+          out.push(`<g transform="translate(${compX.toFixed(1)},${compY.toFixed(1)}) rotate(${ang.toFixed(2)})"><path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/></g>`);
+        } else if (c.type === 'switch_open') {
+          out.push(`<g transform="translate(${compX.toFixed(1)},${compY.toFixed(1)}) rotate(${ang.toFixed(2)})"><circle cx="-15" cy="0" r="2.6" fill="#FFFFFF" stroke="${stroke}" stroke-width="2"/><circle cx="15" cy="0" r="2.6" fill="#FFFFFF" stroke="${stroke}" stroke-width="2"/><line x1="-13" y1="-1" x2="12" y2="-13" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"/></g>`);
+        } else if (c.type === 'switch_closed') {
+          out.push(`<g transform="translate(${compX.toFixed(1)},${compY.toFixed(1)}) rotate(${ang.toFixed(2)})"><circle cx="-15" cy="0" r="2.6" fill="${stroke}"/><circle cx="15" cy="0" r="2.6" fill="${stroke}"/><line x1="-15" y1="0" x2="15" y2="0" stroke="${stroke}" stroke-width="${sw}"/></g>`);
+        } else if (c.type === 'ammeter' || c.type === 'voltmeter') {
+          const ch = c.type === 'ammeter' ? 'A' : 'V';
+          out.push(`<circle cx="${compX.toFixed(1)}" cy="${compY.toFixed(1)}" r="14" fill="#FFFFFF" stroke="${stroke}" stroke-width="${sw}"/>`);
+          out.push(`<text x="${compX.toFixed(1)}" y="${(compY + 4.5).toFixed(1)}" text-anchor="middle" font-size="13" fill="${stroke}" ${font}>${ch}</text>`);
+        } else if (c.type === 'lamp') {
+          out.push(`<circle cx="${compX.toFixed(1)}" cy="${compY.toFixed(1)}" r="14" fill="#FFFFFF" stroke="${stroke}" stroke-width="${sw}"/>`);
+          out.push(`<line x1="${(compX - 9.5).toFixed(1)}" y1="${(compY - 9.5).toFixed(1)}" x2="${(compX + 9.5).toFixed(1)}" y2="${(compY + 9.5).toFixed(1)}" stroke="${stroke}" stroke-width="1.9"/>`);
+          out.push(`<line x1="${(compX + 9.5).toFixed(1)}" y1="${(compY - 9.5).toFixed(1)}" x2="${(compX - 9.5).toFixed(1)}" y2="${(compY + 9.5).toFixed(1)}" stroke="${stroke}" stroke-width="1.9"/>`);
+        } else if (c.type === 'ac') {
+          out.push(`<circle cx="${compX.toFixed(1)}" cy="${compY.toFixed(1)}" r="14" fill="#FFFFFF" stroke="${stroke}" stroke-width="${sw}"/>`);
+          out.push(`<path d="M ${(compX - 8).toFixed(1)},${compY.toFixed(1)} Q ${(compX - 4).toFixed(1)},${(compY - 7).toFixed(1)} ${compX.toFixed(1)},${compY.toFixed(1)} T ${(compX + 8).toFixed(1)},${compY.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="1.9"/>`);
+        }
+      }
+
+      // تسمية العنصر (أفقية دائماً بدون دوران)
+      if (c.label && String(c.label).trim()) {
+        const dist = (c.type === 'battery' || c.type === 'ammeter' || c.type === 'voltmeter' || c.type === 'lamp' || c.type === 'ac') ? 24 : 18;
+        const isVert = Math.abs(dy) > Math.abs(dx);
+        let lx = compX + norm.x * dist;
+        let ly = compY + norm.y * dist + (isVert ? 4 : (norm.y < 0 ? -1 : 10));
+        const anchor = isVert ? (norm.x < -0.3 ? 'end' : (norm.x > 0.3 ? 'start' : 'middle')) : 'middle';
+        if (isVert && anchor === 'end') lx = compX - (dist - 4);
+        if (isVert && anchor === 'start') lx = compX + (dist - 4);
+        out.push(`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-size="12.5" fill="${stroke}" ${font}>${this.esc(c.label)}</text>`);
+      }
+
+      // سهم التيار الكهربائي ورمزه (I₁, I₂, I₃...)
+      if (hasArrow) {
+        const ax = p1.x + dx * arrT;
+        const ay = p1.y + dy * arrT;
+        const dirSign = Number(c.currentDir) < 0 ? -1 : 1;
+        const aAng = (Math.atan2(dy * dirSign, dx * dirSign) * 180) / Math.PI;
+        out.push(`<g transform="translate(${ax.toFixed(1)},${ay.toFixed(1)}) rotate(${aAng.toFixed(2)})"><polygon points="6,0 -5,-4.8 -3,0 -5,4.8" fill="#DC2626"/></g>`);
+        if (c.currentLabel && String(c.currentLabel).trim()) {
+          // وضع رمز التيار في الجهة المعاكسة لتسمية العنصر لتجنب التداخل
+          const invX = -norm.x, invY = -norm.y;
+          const isVert = Math.abs(dy) > Math.abs(dx);
+          const tx = ax + invX * (isVert ? 15 : 16);
+          const ty = ay + invY * (isVert ? 15 : 16) + 4;
+          const tAnchor = isVert ? (invX > 0.3 ? 'start' : 'end') : 'middle';
+          out.push(`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${tAnchor}" font-size="12.5" fill="#DC2626" ${font}>${this.esc(c.currentLabel)}</text>`);
+        }
+      }
+    });
+
+    // نقاط التفرّع (Junction dots) تلقائياً عند أي عقدة يتصل بها 3 فروع أو أكثر
+    Object.keys(degMap).forEach((k) => {
+      if (degMap[k] >= 3 && pts[k]) {
+        out.push(`<circle cx="${pts[k].x.toFixed(1)}" cy="${pts[k].y.toFixed(1)}" r="3.8" fill="${stroke}"/>`);
+      }
+    });
+
+    // إظهار حروف العقد بشكل خفيف في المحرر التفاعلي فقط لتسهيل ربط العناصر
+    if (interactive) {
+      pts.forEach((p, idx) => {
+        const lbl = p.label || String.fromCharCode(65 + (idx % 26));
+        out.push(`<text x="${(p.x - 10).toFixed(1)}" y="${(p.y - 10).toFixed(1)}" text-anchor="middle" font-size="10" fill="#64748B" ${font}>${this.esc(lbl)}</text>`);
+      });
+    }
+
+    return out.join('');
   },
 
   // حساب الزاوية الهندسية الدقيقة عند الرأس i بالدرجات
@@ -303,7 +603,9 @@ window.ExamGeometry = {
       const fillCol = shape.fill ? (isSel ? 'rgba(59,130,246,0.14)' : 'rgba(59,130,246,0.08)') : 'none';
       const pts = shape.points || [];
 
-      if (shape.kind === 'circle' && pts.length >= 2) {
+      if (shape.kind === 'circuit') {
+        parts.push(this.buildCircuitSVG(shape, isSel, interactive, font));
+      } else if (shape.kind === 'circle' && pts.length >= 2) {
         const c = pts[0], edge = pts[1];
         const r = Math.max(15, Math.hypot(edge.x - c.x, edge.y - c.y));
         const mx = (c.x + edge.x) / 2, my = (c.y + edge.y) / 2;

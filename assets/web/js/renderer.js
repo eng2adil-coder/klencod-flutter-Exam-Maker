@@ -198,12 +198,58 @@ window.ExamRenderer = {
     return "'Cairo', 'Cairo Offline', 'Tajawal', 'Tajawal Offline', 'Noto Kufi Arabic', 'Segoe UI', Tahoma, sans-serif";
   },
 
-  renderSubPointsHTML(norm, fmt) {
+  isPureMathSegment(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return false;
+    if (/[\u0600-\u06FF]/.test(s)) return false;
+    if (/\[(frac|sqrt|nthroot|vec|bar|abs|log|comb|perm|iso|int|sum|lim|matrix|det|sys|arrow|rev):/.test(s)) return true;
+    const hasAlphaNum = /[A-Za-z0-9]/.test(s);
+    const hasMathOp = /[=+\-−×÷*/^<>≤≥≠≈|()]/.test(s);
+    return hasAlphaNum && hasMathOp;
+  },
+
+  formatExamRichText(text, isLTR, allowBlockEq = true) {
+    const raw = String(text || '');
+    if (!raw) return '';
+    if (isLTR) return window.ExamSymbols.formatRichText(raw);
+
+    const lines = raw.split(/\r?\n/);
+    if (lines.length === 1) {
+      const rendered = window.ExamSymbols.formatRichText(raw);
+      return this.isPureMathSegment(raw)
+        ? `<span class="math-ltr-inline" dir="ltr">${rendered}</span>`
+        : rendered;
+    }
+
+    const hasArabicLine = lines.some((ln) => /[\u0600-\u06FF]/.test(ln));
+    const parts = lines.map((ln) => {
+      const rendered = window.ExamSymbols.formatRichText(ln);
+      if (allowBlockEq && hasArabicLine && this.isPureMathSegment(ln)) {
+        return { isBlock: true, html: `<span class="paper-eq-line" dir="ltr">${rendered}</span>` };
+      }
+      if (this.isPureMathSegment(ln)) {
+        return { isBlock: false, html: `<span class="math-ltr-inline" dir="ltr">${rendered}</span>` };
+      }
+      return { isBlock: false, html: rendered };
+    });
+
+    let out = '';
+    for (let i = 0; i < parts.length; i++) {
+      if (i > 0 && !parts[i - 1].isBlock && !parts[i].isBlock) {
+        out += '<br/>';
+      }
+      out += parts[i].html;
+    }
+    return out;
+  },
+
+  renderSubPointsHTML(norm, fmt, isLTR = false) {
     if (!norm || !norm.subPoints || !norm.subPoints.length) return '';
     const layout = norm.subPointsLayout || 'vertical';
     const layoutClass = layout === 'horizontal' ? 'horizontal' : (layout === 'cols-3' ? 'cols-3' : (layout === 'cols-2' ? 'cols-2' : 'vertical'));
+    const fmtInline = (t) => this.formatExamRichText(t, isLTR, false);
     const rows = norm.subPoints
-      .map((pt, idx) => `<div class="paper-sub-point-item"><strong>${idx + 1}-</strong><span>${fmt(pt)}</span></div>`)
+      .map((pt, idx) => `<div class="paper-sub-point-item"><strong>${idx + 1}-</strong><span class="paper-sub-point-text">${fmtInline(pt)}</span></div>`)
       .join('');
     return `<div class="paper-sub-points ${layoutClass}">${rows}</div>`;
   },
@@ -252,7 +298,7 @@ window.ExamRenderer = {
               ${this.renderSubQuranHTML(it, fmt)}
               ${this.renderSubPoetryHTML(it, fmt)}
               ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
-              ${this.renderSubPointsHTML(it, fmt)}
+              ${this.renderSubPointsHTML(it, fmt, isLTR)}
               ${this.renderSubOptionsHTML(it, labels, fmt)}
             </div>
             ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -277,7 +323,7 @@ window.ExamRenderer = {
               ${this.renderSubQuranHTML(it, fmt)}
               ${this.renderSubPoetryHTML(it, fmt)}
               ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
-              ${this.renderSubPointsHTML(it, fmt)}
+              ${this.renderSubPointsHTML(it, fmt, isLTR)}
               ${this.renderSubOptionsHTML(it, labels, fmt)}
             </div>
             ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -295,7 +341,7 @@ window.ExamRenderer = {
         return `<div class="paper-defs-horizontal">${items.map((it, i) => `
           <div class="paper-def-item">
             <strong>${i + 1}-</strong>
-            <span>${fmt(it.text)}</span>
+            <span class="paper-def-text">${this.formatExamRichText(it.text, isLTR, false)}</span>
             ${this.formatItemMarksHTML(it, isLTR, esc)}
           </div>
         `).join('')}</div>`;
@@ -317,7 +363,7 @@ window.ExamRenderer = {
               ${this.renderSubQuranHTML(it, fmt)}
               ${this.renderSubPoetryHTML(it, fmt)}
               ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
-              ${this.renderSubPointsHTML(it, fmt)}
+              ${this.renderSubPointsHTML(it, fmt, isLTR)}
               ${this.renderSubOptionsHTML(it, labels, fmt)}
             </div>
             ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -350,9 +396,24 @@ window.ExamRenderer = {
       case 'image': {
         const src = block.src || block.svgDataUrl || '';
         if (!src) return '';
-        const pct = Math.max(25, Math.min(100, Number(block.widthPct) || 65));
+        const pct = Math.max(22, Math.min(100, Number(block.widthPct) || 65));
+        const align = block.align || (block.scene && block.scene.align) || 'center';
+        const sideText = String(block.sideText !== undefined ? block.sideText : ((block.scene && block.scene.sideText) || '')).trim();
         const cap = block.caption ? `<div class="paper-img-caption">${esc(block.caption)}</div>` : '';
-        return `<div class="paper-q-img-wrap"><img src="${src}" style="width:${pct}%;max-width:100%;height:auto;" alt="شكل توضيحي" />${cap}</div>`;
+        if ((align === 'left' || align === 'right') && sideText) {
+          const clampedPct = Math.max(22, Math.min(70, pct));
+          return `
+            <div class="paper-media-split align-${align}">
+              <div class="paper-media-fig-col" style="flex:0 0 ${clampedPct}%;width:${clampedPct}%;">
+                <img src="${src}" style="width:100%;max-width:100%;height:auto;" alt="شكل توضيحي" />
+                ${cap}
+              </div>
+              <div class="paper-side-text">${fmt(sideText)}</div>
+            </div>
+          `;
+        }
+        const alignCls = (align === 'left' || align === 'right') ? ` align-${align}` : '';
+        return `<div class="paper-q-img-wrap${alignCls}"><img src="${src}" style="width:${pct}%;max-width:100%;height:auto;" alt="شكل توضيحي" />${cap}</div>`;
       }
 
       case 'passage':
@@ -413,7 +474,8 @@ window.ExamRenderer = {
   renderSingleQuestionHTML(q, idx, exam, displayNum) {
     const isLTR = exam.dir === 'ltr';
     const labels = this.getLabels(isLTR);
-    const fmt = (t) => window.ExamSymbols.formatRichText(t);
+    const fmt = (t) => this.formatExamRichText(t, isLTR, true);
+    const fmtInline = (t) => this.formatExamRichText(t, isLTR, false);
     const esc = (t) => window.ExamSymbols.escapeHtml(t);
 
     if (q && q.type === 'section') {
@@ -464,7 +526,7 @@ window.ExamRenderer = {
           const defs = normItems.map((it, i) => `
             <div class="paper-def-item">
               <strong>${i + 1}-</strong>
-              <span>${fmt(it.text)}</span>
+              <span class="paper-def-text">${fmtInline(it.text)}</span>
               ${this.formatItemMarksHTML(it, isLTR, esc)}
             </div>
           `).join('');
@@ -483,7 +545,7 @@ window.ExamRenderer = {
               ${this.renderSubQuranHTML(it, fmt)}
                 ${this.renderSubPoetryHTML(it, fmt)}
                 ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
-                ${this.renderSubPointsHTML(it, fmt)}
+                ${this.renderSubPointsHTML(it, fmt, isLTR)}
                 ${this.renderSubOptionsHTML(it, labels, fmt)}
               </div>
               ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -502,7 +564,7 @@ window.ExamRenderer = {
               ${this.renderSubQuranHTML(it, fmt)}
                   ${this.renderSubPoetryHTML(it, fmt)}
                   ${it.afterText.trim() ? `<div class="paper-item-after-text">${fmt(it.afterText)}</div>` : ''}
-                  ${this.renderSubPointsHTML(it, fmt)}
+                  ${this.renderSubPointsHTML(it, fmt, isLTR)}
                   ${this.renderSubOptionsHTML(it, labels, fmt)}
                 </div>
                 ${this.formatItemMarksHTML(it, isLTR, esc)}
@@ -514,16 +576,31 @@ window.ExamRenderer = {
       }
     }
 
-    // 2. الكتل الغنية المضافة عبر شريط «أضف إلى السؤال» (الكتل غير الصورية أولاً)
+    // 2. الكتل الغنية المضافة عبر شريط «أضف إلى السؤال»
+    // إذا كان هناك رسم هندسي أو صورة بمحاذاة أقصى اليسار أو اليمين بدون نص مجاور مستقل، نضعه تلقائياً بمحاذاة نص ومعادلات السؤال
     const allBlocks = Array.isArray(q.blocks) ? q.blocks : [];
-    const nonImageBlocks = allBlocks.filter((b) => b && b.type !== 'image');
-    const imageBlocks = allBlocks.filter((b) => b && b.type === 'image');
+    let sideHeroBlock = null;
+    const remainingBlocks = [];
+    allBlocks.forEach((b) => {
+      if (!b) return;
+      const bAlign = b.align || (b.scene && b.scene.align) || 'center';
+      const bSideText = String(b.sideText !== undefined ? b.sideText : ((b.scene && b.scene.sideText) || '')).trim();
+      const bSrc = b.src || b.svgDataUrl || '';
+      if (!sideHeroBlock && (b.type === 'geometry' || b.type === 'image') && bSrc && (bAlign === 'left' || bAlign === 'right') && !bSideText) {
+        sideHeroBlock = b;
+      } else {
+        remainingBlocks.push(b);
+      }
+    });
+
+    const nonImageBlocks = remainingBlocks.filter((b) => b && b.type !== 'image');
+    const imageBlocks = remainingBlocks.filter((b) => b && b.type === 'image');
 
     if (nonImageBlocks.length) {
       bodyHtml += nonImageBlocks.map((b) => this.renderBlockHTML(b, labels, fmt, esc)).join('');
     }
 
-    // 3. الصور المرفقة من الجهاز تظهر دائماً في نهاية السؤال بعد جميع الفروع والنقاط والمتطلبات
+    // 3. الصور المرفقة من الجهاز تظهر في نهاية السؤال (ما لم تكن جانبية بمحاذاة النص)
     if (imageBlocks.length) {
       bodyHtml += imageBlocks.map((b) => this.renderBlockHTML(b, labels, fmt, esc)).join('');
     }
@@ -536,15 +613,39 @@ window.ExamRenderer = {
     }
 
     const hasTitle = Boolean(cleanTitle);
-    return `
-      <div class="paper-q ${hasTitle ? '' : 'paper-q-no-title'}" data-qidx="${idx}">
+    const qHeadHtml = `
         <div class="paper-q-head">
           <div class="paper-q-title">
             <span class="paper-q-num">${labels.qPrefix(qNumber - 1)}</span>
-            ${hasTitle ? `<span>${fmt(cleanTitle)}</span>` : ''}
+            ${hasTitle ? `<span class="paper-q-text">${fmt(cleanTitle)}</span>` : ''}
           </div>
           ${marksLabel ? `<div class="paper-q-marks">${marksLabel}</div>` : ''}
+        </div>`;
+
+    if (sideHeroBlock) {
+      const hAlign = sideHeroBlock.align || (sideHeroBlock.scene && sideHeroBlock.scene.align) || 'left';
+      const hPct = Math.max(22, Math.min(65, Number(sideHeroBlock.widthPct) || 45));
+      const hSrc = sideHeroBlock.src || sideHeroBlock.svgDataUrl || '';
+      const hCap = sideHeroBlock.caption ? `<div class="paper-img-caption">${esc(sideHeroBlock.caption)}</div>` : '';
+      return `
+        <div class="paper-q ${hasTitle ? '' : 'paper-q-no-title'}" data-qidx="${idx}">
+          <div class="paper-q-side-layout align-${hAlign}">
+            <div class="paper-media-fig-col" style="flex:0 0 ${hPct}%;width:${hPct}%;">
+              <img src="${hSrc}" style="width:100%;max-width:100%;height:auto;" alt="شكل توضيحي" />
+              ${hCap}
+            </div>
+            <div class="paper-q-side-main">
+              ${qHeadHtml}
+              ${bodyHtml}
+            </div>
+          </div>
         </div>
+      `;
+    }
+
+    return `
+      <div class="paper-q ${hasTitle ? '' : 'paper-q-no-title'}" data-qidx="${idx}">
+        ${qHeadHtml}
         ${bodyHtml}
       </div>
     `;
@@ -710,7 +811,7 @@ window.ExamRenderer = {
         `;
       const hHeader = sandbox.querySelector('#mHeader').offsetHeight;
       const hContHeader = sandbox.querySelector('#mContHeader').offsetHeight;
-      const hFooter = sandbox.querySelector('#mFooter').offsetHeight + (compactHalf ? 18 : 36);
+      const hFooter = sandbox.querySelector('#mFooter').offsetHeight + (compactHalf ? 10 : 14);
       const qEls = [...sandbox.querySelectorAll('#mQuestions > .paper-q')];
       const qHeights = qEls.map((el) => el.offsetHeight);
       return { hHeader, hContHeader, hFooter, qHeights };
@@ -718,21 +819,70 @@ window.ExamRenderer = {
 
     let usedFontSize = baseFontSize;
     let usedGap = baseGap;
-    // المساحة المتاحة داخل إطار الصفحة الواحدة مع هامش أمان كافٍ يمنع انقطاع اسم المدرس أو التوقيع أو عبارة اقلب الورقة عند التصدير
-    const pageUsableH = borderStyle === 'ornate' ? 935 : 958;
+    const autoFill = settings.autoFillPage !== false;
+    // استغلال مثالي لمساحة ورقة A4 مع هامش أمان كافٍ يحمي اسم المدرس والتوقيع وعبارة اقلب الورقة
+    const pageUsableH = borderStyle === 'ornate' ? 986 : 998;
+    const calcNeededH = (ms, gp) =>
+      ms.hHeader + ms.hFooter + ms.qHeights.reduce((a, b) => a + b, 0) + Math.max(0, ms.qHeights.length - 1) * gp;
+
+    const applyAutoFill = (curFont, curGap, curM) => {
+      let f = curFont;
+      let g = curGap;
+      let ms = curM;
+      const maxAutoFont = Math.min(20, Math.max(baseFontSize, 17.5));
+      while (f + 0.5 <= maxAutoFont) {
+        const candF = +(f + 0.5).toFixed(1);
+        const candM = measureWith(candF, g);
+        if (calcNeededH(candM, g) <= pageUsableH - 10) {
+          f = candF;
+          ms = candM;
+        } else {
+          break;
+        }
+      }
+      if (qHtmlList.length > 1) {
+        const spare = pageUsableH - calcNeededH(ms, g);
+        if (spare > 20) {
+          const extraPerGap = Math.floor((spare * 0.58) / (qHtmlList.length - 1));
+          const maxAutoGap = Math.min(34, baseGap + 18);
+          const candG = Math.min(maxAutoGap, g + extraPerGap);
+          if (candG > g) {
+            g = candG;
+          }
+        }
+      }
+      return { usedFontSize: f, usedGap: g, m: ms };
+    };
 
     if (isTwoUp) {
       usedFontSize = Math.min(baseFontSize, 12.5);
       usedGap = Math.min(baseGap, 8);
-      const halfUsableH = borderStyle === 'ornate' ? 470 : 492;
+      const halfUsableH = borderStyle === 'ornate' ? 484 : 502;
       let m2 = measureWith(usedFontSize, usedGap, true);
-      const calcHalfNeeded = (ms, gp) =>
-        ms.hHeader + ms.hFooter + ms.qHeights.reduce((a, b) => a + b, 0) + Math.max(0, ms.qHeights.length - 1) * gp;
 
-      while (qHtmlList.length > 0 && calcHalfNeeded(m2, usedGap) > halfUsableH && usedFontSize > 7.5) {
+      while (qHtmlList.length > 0 && calcNeededH(m2, usedGap) > halfUsableH && usedFontSize > 7.5) {
         usedFontSize = +(usedFontSize - 0.5).toFixed(1);
         usedGap = Math.max(3, Math.round(usedGap * 0.88));
         m2 = measureWith(usedFontSize, usedGap, true);
+      }
+
+      if (autoFill && qHtmlList.length > 0) {
+        while (usedFontSize + 0.5 <= 13.5) {
+          const candF = +(usedFontSize + 0.5).toFixed(1);
+          const candM = measureWith(candF, usedGap, true);
+          if (calcNeededH(candM, usedGap) <= halfUsableH - 8) {
+            usedFontSize = candF;
+            m2 = candM;
+          } else {
+            break;
+          }
+        }
+        if (qHtmlList.length > 1) {
+          const spare2 = halfUsableH - calcNeededH(m2, usedGap);
+          if (spare2 > 14) {
+            usedGap = Math.min(14, usedGap + Math.floor((spare2 * 0.5) / (qHtmlList.length - 1)));
+          }
+        }
       }
 
       const pages = [{ qIndices: qHtmlList.map((_, i) => i) }];
@@ -747,13 +897,19 @@ window.ExamRenderer = {
     let m = measureWith(usedFontSize, usedGap);
 
     if (fitOne && qHtmlList.length > 0) {
-      const calcTotalNeeded = (ms, gp) =>
-        ms.hHeader + ms.hFooter + ms.qHeights.reduce((a, b) => a + b, 0) + Math.max(0, ms.qHeights.length - 1) * gp;
-
-      while (calcTotalNeeded(m, usedGap) > pageUsableH && usedFontSize > 8.5) {
+      let didShrink = false;
+      while (calcNeededH(m, usedGap) > pageUsableH && usedFontSize > 8.5) {
+        didShrink = true;
         usedFontSize = +(usedFontSize - 0.5).toFixed(1);
         usedGap = Math.max(5, Math.round(usedGap * 0.9));
         m = measureWith(usedFontSize, usedGap);
+      }
+
+      if (!didShrink && autoFill && calcNeededH(m, usedGap) < pageUsableH - 28) {
+        const filled = applyAutoFill(usedFontSize, usedGap, m);
+        usedFontSize = filled.usedFontSize;
+        usedGap = filled.usedGap;
+        m = filled.m;
       }
 
       const pages = [{ qIndices: qHtmlList.map((_, i) => i) }];
@@ -796,9 +952,14 @@ window.ExamRenderer = {
         }
       }
       if (current.length) {
-        // تحقق إذا كانت الصفحة الأخيرة مزدحمة بحيث التذييل يحتاج صفحة جديدة فقط إذا لم يتسع
         pages.push({ qIndices: current });
       }
+    }
+
+    if (autoFill && pages.length === 1 && qHtmlList.length >= 2 && calcNeededH(m, usedGap) < pageUsableH - 40) {
+      const filled = applyAutoFill(usedFontSize, usedGap, m);
+      usedFontSize = filled.usedFontSize;
+      usedGap = filled.usedGap;
     }
 
     return {
@@ -968,14 +1129,16 @@ window.ExamRenderer = {
   .paper-section-header { margin-top: 4px; margin-bottom: 2px; padding-bottom: 2px; }
   .paper-section-title { display: inline-block; font-size: 1.08em; font-weight: 800; color: var(--paper-accent); border-bottom: 2px solid var(--paper-accent); padding: 0 4px 2px; line-height: 1.45; }
   .paper-section-marks { font-weight: 800; margin-inline-start: 4px; }
-  .paper-q-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .paper-q-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
   .paper-q-no-title .paper-q-head { margin-bottom: 1px; }
-  .paper-q-title { font-weight: 700; flex: 1; }
-  .paper-q-num { color: var(--paper-accent); font-weight: 800; margin-inline-end: 6px; }
-  .paper-q-marks { font-weight: 700; font-size: 0.88em; color: var(--paper-accent); white-space: nowrap; }
-  .paper-branches, .paper-tf-list { padding-inline-start: 22px; display: flex; flex-direction: column; gap: 4px; margin-top: 3px; }
+  .paper-q-title { font-weight: 700; flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 6px; }
+  .paper-q-num { color: var(--paper-accent); font-weight: 800; flex-shrink: 0; min-width: 2.45em; white-space: nowrap; unicode-bidi: isolate; }
+  .paper-q-text { flex: 1; min-width: 0; unicode-bidi: isolate; }
+  .paper-q-marks { flex-shrink: 0; font-weight: 700; font-size: 0.88em; color: var(--paper-accent); white-space: nowrap; }
+  .paper-branches, .paper-tf-list, .paper-fill-list { padding-inline-start: calc(2.45em + 6px); display: flex; flex-direction: column; gap: 4px; margin-top: 3px; }
   .paper-branch-item, .paper-point-item { display: flex; align-items: flex-start; gap: 6px; }
-  .paper-item-content { flex: 1; min-width: 0; }
+  .paper-branch-item > strong, .paper-point-item > strong { flex-shrink: 0; min-width: 1.45em; white-space: nowrap; unicode-bidi: isolate; }
+  .paper-item-content { flex: 1; min-width: 0; unicode-bidi: isolate; }
   .paper-sub-options { display: grid; gap: 4px 14px; margin-top: 4px; padding-inline-start: 6px; }
   .paper-sub-options.cols-2 { grid-template-columns: repeat(2, 1fr); }
   .paper-sub-options.cols-3 { grid-template-columns: repeat(3, 1fr); }
@@ -984,13 +1147,18 @@ window.ExamRenderer = {
   .paper-sub-points.horizontal { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
   .paper-sub-points.cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
   .paper-sub-points.cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; }
-  .paper-sub-opt-item, .paper-sub-list-item, .paper-sub-point-item { display: flex; align-items: flex-start; gap: 4px; }
+  .paper-sub-opt-item, .paper-sub-list-item, .paper-sub-point-item { display: flex; align-items: flex-start; gap: 6px; }
   .paper-sub-points.horizontal .paper-sub-point-item { display: inline-flex; align-items: baseline; max-width: 100%; }
-  .paper-sub-point-item > strong { flex-shrink: 0; }
-  .paper-defs-horizontal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 22px; margin: 4px 0 0; padding-inline-start: 22px; line-height: 1.8; }
-  .paper-def-item { display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%; }
-  .paper-def-item > strong { flex-shrink: 0; }
-  .paper-mcq-grid { display: grid; gap: 5px 16px; padding-inline-start: 22px; margin-top: 5px; }
+  .paper-sub-opt-item > strong, .paper-sub-list-item > strong, .paper-sub-point-item > strong { flex-shrink: 0; white-space: nowrap; unicode-bidi: isolate; }
+  .paper-sub-point-text { flex: 1; min-width: 0; unicode-bidi: isolate; }
+  .paper-sub-points.horizontal .paper-sub-point-text { flex: 0 1 auto; }
+  .paper-defs-horizontal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 22px; margin: 4px 0 0; padding-inline-start: calc(2.45em + 6px); line-height: 1.8; }
+  .paper-def-item { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; }
+  .paper-def-item > strong { flex-shrink: 0; white-space: nowrap; unicode-bidi: isolate; }
+  .paper-def-text { unicode-bidi: isolate; }
+  .math-ltr-inline { display: inline-block; direction: ltr; unicode-bidi: isolate; }
+  .paper-eq-line { display: block; direction: ltr; unicode-bidi: isolate; text-align: center; font-weight: 700; margin: 2px 0; overflow-wrap: break-word; }
+  .paper-mcq-grid { display: grid; gap: 5px 16px; padding-inline-start: calc(2.45em + 6px); margin-top: 5px; }
   .paper-mcq-grid.cols-2 { grid-template-columns: 1fr 1fr; }
   .paper-mcq-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
   .paper-mcq-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
@@ -1011,6 +1179,17 @@ window.ExamRenderer = {
   .paper-answer-line.dotted { border-bottom: 1.4px dotted #6B7280; }
   .paper-answer-line.solid { border-bottom: 1.2px solid #6B7280; }
   .paper-q-img-wrap { margin: 7px 0; text-align: center; }
+  .paper-q-img-wrap.align-left { text-align: left; }
+  .paper-q-img-wrap.align-right { text-align: right; }
+  .paper-media-split, .paper-q-side-layout { display: flex; direction: ltr; align-items: flex-start; gap: 12px; margin-top: 4px; }
+  .paper-media-split.align-left, .paper-q-side-layout.align-left { flex-direction: row; }
+  .paper-media-split.align-right, .paper-q-side-layout.align-right { flex-direction: row-reverse; }
+  .paper-media-fig-col { text-align: center; min-width: 0; }
+  .paper-side-text, .paper-q-side-main { flex: 1; min-width: 0; line-height: 1.6; }
+  .a4-paper.rtl .paper-side-text, .a4-paper.rtl .paper-q-side-main { direction: rtl; text-align: right; }
+  .a4-paper.ltr .paper-side-text, .a4-paper.ltr .paper-q-side-main { direction: ltr; text-align: left; }
+  .paper-media-split .paper-side-text { padding-inline-start: calc(2.45em + 6px); }
+  .paper-media-split.align-right .paper-side-text { padding-inline-start: 0; }
   .paper-img-caption { font-size: 0.85em; color: #374151; margin-top: 3px; font-weight: 600; }
   .math-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; font-size: 0.9em; line-height: 1.15; direction: ltr; }
   .math-frac .num { border-bottom: 1.3px solid currentColor; padding: 0 4px 1px; }

@@ -1874,9 +1874,9 @@
       case 'lines':
         return { type: 'lines', count: 3, lineStyle: 'dotted' };
       case 'geometry':
-        return { type: 'geometry', src: '', widthPct: 68, caption: '', scene: null };
+        return { type: 'geometry', src: '', widthPct: 68, align: 'center', sideText: '', caption: '', scene: null };
       case 'image':
-        return { type: 'image', src: '', widthPct: 65, caption: '' };
+        return { type: 'image', src: '', widthPct: 65, align: 'center', sideText: '', caption: '' };
       case 'passage':
         return { type: 'passage', text: '' };
       case 'quran':
@@ -2142,6 +2142,8 @@
         });
       } else if (b.type === 'geometry' || b.type === 'image') {
         const pct = Number(b.widthPct) || 65;
+        const alignVal = b.align || (b.scene && b.scene.align) || 'center';
+        const sideVal = b.sideText !== undefined ? b.sideText : ((b.scene && b.scene.sideText) || '');
         body.innerHTML = `
           ${b.src ? `<div class="q-block-img-preview"><img src="${b.src}" alt="معاينة" /></div>` : '<div class="muted" style="font-size:12px;margin-bottom:6px;">لم يتم اختيار صورة بعد</div>'}
           <div class="q-block-inline-row">
@@ -2151,11 +2153,33 @@
             <span class="field-label">العرض: <strong>${pct}%</strong></span>
             <input type="range" min="25" max="100" step="5" value="${pct}" style="flex:1;accent-color:var(--primary);" />
           </div>
-          <input type="text" class="input" value="${esc(b.caption || '')}" placeholder="تعليق أسفل الشكل (اختياري)..." />
+          <div class="q-block-inline-row" style="margin-top:6px;">
+            <span class="field-label" style="margin:0;">الموضع:</span>
+            <select class="input" data-act="alignSel" style="flex:1;padding:6px 8px;font-size:12.5px;">
+              <option value="center" ${alignVal === 'center' ? 'selected' : ''}>وسط الورقة</option>
+              <option value="left" ${alignVal === 'left' ? 'selected' : ''}>أقصى اليسار (نص مجاور)</option>
+              <option value="right" ${alignVal === 'right' ? 'selected' : ''}>أقصى اليمين (نص مجاور)</option>
+            </select>
+          </div>
+          <div class="geo-side-text-wrap ${alignVal === 'center' ? 'hidden' : ''}" data-act="sideWrap" style="margin-top:6px;">
+            <div class="geo-subpanel-head" style="margin-bottom:4px;">
+              <span class="field-label" style="margin:0;">نص / معادلات مجاورة للشكل (اختياري)</span>
+              <button type="button" class="btn-outline-sm" data-act="sideEqBtn">∑ معادلة</button>
+            </div>
+            <textarea class="textarea" rows="3" enterkeyhint="enter" data-act="sideTa" placeholder="اتركه فارغاً ليظهر الشكل بجانب نص السؤال، أو اكتب هنا المعادلات والأرقام المجاورة...">${esc(sideVal)}</textarea>
+          </div>
+          <input type="text" class="input" style="margin-top:6px;" value="${esc(b.caption || '')}" placeholder="تعليق أسفل الشكل (اختياري)..." />
         `;
         const editGeoBtn = body.querySelector('[data-act="editGeo"]');
         if (editGeoBtn) {
-          editGeoBtn.onclick = () => openGeometryStudio(bIdx, b.scene || null);
+          editGeoBtn.onclick = () => {
+            if (b.scene) {
+              b.scene.align = b.align || b.scene.align || 'center';
+              b.scene.sideText = b.sideText !== undefined ? b.sideText : (b.scene.sideText || '');
+              b.scene.paperWidthPct = b.widthPct || b.scene.paperWidthPct || 68;
+            }
+            openGeometryStudio(bIdx, b.scene || null);
+          };
         }
         const pickImgBtn = body.querySelector('[data-act="pickImg"]');
         if (pickImgBtn) {
@@ -2167,6 +2191,30 @@
           b.widthPct = Number(range.value);
           strongLbl.textContent = `${b.widthPct}%`;
           if (b.scene) b.scene.paperWidthPct = b.widthPct;
+        };
+        const alignSel = body.querySelector('[data-act="alignSel"]');
+        const sideWrap = body.querySelector('[data-act="sideWrap"]');
+        const sideTa = body.querySelector('[data-act="sideTa"]');
+        const sideEqBtn = body.querySelector('[data-act="sideEqBtn"]');
+        alignSel.onchange = () => {
+          b.align = alignSel.value;
+          if (b.scene) b.scene.align = b.align;
+          sideWrap.classList.toggle('hidden', b.align === 'center');
+          if (b.align !== 'center' && (Number(b.widthPct) || 65) > 55) {
+            b.widthPct = 45;
+            range.value = 45;
+            strongLbl.textContent = '45%';
+            if (b.scene) b.scene.paperWidthPct = 45;
+          }
+        };
+        sideTa.onfocus = () => { state.lastFocusedInput = sideTa; };
+        sideTa.oninput = () => {
+          b.sideText = sideTa.value;
+          if (b.scene) b.scene.sideText = b.sideText;
+        };
+        sideEqBtn.onclick = () => {
+          state.lastFocusedInput = sideTa;
+          openEquationModal({ mode: 'cursor', blockType: 'equation', targetEl: sideTa });
         };
         const capInp = body.querySelector('input[type="text"]');
         capInp.oninput = () => {
@@ -3158,15 +3206,117 @@
     renderGeometryCanvasOnly();
 
     // خيارات المشهد والشكل
+    const curAlign = scene.align || 'center';
     $('geoGridToggle').checked = !!scene.showGridOnExport;
     $('geoWidthRange').value = scene.paperWidthPct || 68;
     $('geoWidthLbl').textContent = `${scene.paperWidthPct || 68}%`;
     $('geoCaptionInput').value = scene.caption || '';
 
+    document.querySelectorAll('[data-geo-align]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.geoAlign === curAlign);
+    });
+    if ($('geoSideTextWrap')) {
+      $('geoSideTextWrap').classList.toggle('hidden', curAlign === 'center');
+    }
+    if ($('geoSideTextInput')) {
+      $('geoSideTextInput').value = scene.sideText || '';
+    }
+
+    const isCircuit = Boolean(shape && shape.kind === 'circuit');
     if (shape) {
       $('geoFillToggle').checked = !!shape.fill;
-      $('geoStrokeColor').value = shape.stroke || '#1E3A8A';
+      $('geoFillToggle').parentElement.classList.toggle('hidden', isCircuit);
+      $('geoStrokeColor').value = shape.stroke || (isCircuit ? '#111827' : '#1E3A8A');
       $('btnGeoAddVertex').classList.toggle('hidden', shape.kind !== 'polygon');
+    }
+    if ($('geoCircuitPanel')) $('geoCircuitPanel').classList.toggle('hidden', !isCircuit);
+    if ($('geoVerticesPanel')) $('geoVerticesPanel').classList.toggle('hidden', isCircuit);
+    if ($('geoEdgesPanel')) $('geoEdgesPanel').classList.toggle('hidden', isCircuit);
+
+    // محرر عناصر الدائرة الكهربائية عند اختيار دائرة كهربائية
+    const cWrap = $('geoCircuitEditor');
+    if (cWrap) {
+      cWrap.innerHTML = '';
+      if (isCircuit && shape) {
+        if (!Array.isArray(shape.components)) shape.components = [];
+        const pts = shape.points || [];
+        const compTypes = window.ExamGeometry.circuitComponentTypes || [];
+        const nodeOptsHtml = (selIdx) => pts.map((p, ni) => {
+          const lbl = p.label || String.fromCharCode(65 + (ni % 26));
+          return `<option value="${ni}" ${Number(selIdx) === ni ? 'selected' : ''}>${esc(lbl)}</option>`;
+        }).join('');
+
+        shape.components.forEach((comp, cIdx) => {
+          const row = document.createElement('div');
+          row.className = 'geo-circuit-row';
+          const isBatt = comp.type === 'battery';
+          row.innerHTML = `
+            <div class="geo-circuit-row-top">
+              <select class="input" data-cfield="from" style="width:54px;padding:4px;" title="من عقدة">${nodeOptsHtml(comp.from)}</select>
+              <span style="font-weight:800;color:var(--primary);">↔</span>
+              <select class="input" data-cfield="to" style="width:54px;padding:4px;" title="إلى عقدة">${nodeOptsHtml(comp.to)}</select>
+              <select class="input" data-cfield="type" style="flex:1;min-width:118px;padding:5px 7px;">
+                ${compTypes.map((ct) => `<option value="${ct.value}" ${comp.type === ct.value ? 'selected' : ''}>${esc(ct.label)}</option>`).join('')}
+              </select>
+              ${shape.components.length > 1 ? `<button type="button" class="q-ctrl-btn danger" data-del-comp="${cIdx}" style="width:26px;height:26px;" title="حذف الفرع">✕</button>` : ''}
+            </div>
+            <div class="geo-circuit-row-bot">
+              <input type="text" class="input" data-cfield="label" dir="ltr" value="${esc(comp.label || '')}" placeholder="القيمة (مثل 1 Ohm أو V₁)" style="flex:1;min-width:100px;" />
+              <select class="input" data-cfield="currentDir" style="width:auto;padding:5px 6px;" title="سهم التيار">
+                <option value="0" ${Number(comp.currentDir || 0) === 0 ? 'selected' : ''}>بدون سهم</option>
+                <option value="1" ${Number(comp.currentDir || 0) === 1 ? 'selected' : ''}>تيار →</option>
+                <option value="-1" ${Number(comp.currentDir || 0) === -1 ? 'selected' : ''}>تيار ←</option>
+              </select>
+              <input type="text" class="input" data-cfield="currentLabel" dir="ltr" value="${esc(comp.currentLabel || '')}" placeholder="I₁" style="width:58px;text-align:center;" />
+              ${isBatt ? `<button type="button" class="btn-outline-sm" data-flip-pol="${cIdx}" title="عكس الأقطاب">±</button>` : ''}
+            </div>
+          `;
+
+          row.querySelector('[data-cfield="from"]').onchange = (e) => {
+            comp.from = Number(e.target.value);
+            renderGeometryCanvasOnly();
+          };
+          row.querySelector('[data-cfield="to"]').onchange = (e) => {
+            comp.to = Number(e.target.value);
+            renderGeometryCanvasOnly();
+          };
+          row.querySelector('[data-cfield="type"]').onchange = (e) => {
+            comp.type = e.target.value;
+            renderGeometryStudio();
+          };
+          row.querySelector('[data-cfield="label"]').oninput = (e) => {
+            comp.label = e.target.value;
+            renderGeometryCanvasOnly();
+          };
+          row.querySelector('[data-cfield="currentDir"]').onchange = (e) => {
+            comp.currentDir = Number(e.target.value);
+            renderGeometryCanvasOnly();
+          };
+          row.querySelector('[data-cfield="currentLabel"]').oninput = (e) => {
+            comp.currentLabel = e.target.value;
+            if (comp.currentLabel.trim() && Number(comp.currentDir || 0) === 0) {
+              comp.currentDir = 1;
+              row.querySelector('[data-cfield="currentDir"]').value = '1';
+            }
+            renderGeometryCanvasOnly();
+          };
+          const flipBtn = row.querySelector('[data-flip-pol]');
+          if (flipBtn) {
+            flipBtn.onclick = () => {
+              comp.polarity = Number(comp.polarity) === -1 ? 1 : -1;
+              renderGeometryCanvasOnly();
+            };
+          }
+          const delComp = row.querySelector('[data-del-comp]');
+          if (delComp) {
+            delComp.onclick = () => {
+              shape.components.splice(cIdx, 1);
+              renderGeometryStudio();
+            };
+          }
+          cWrap.appendChild(row);
+        });
+      }
     }
 
     // تحرير الرؤوس والزوايا
@@ -3418,7 +3568,10 @@
       } else if (mode === 'fit1') {
         badge.textContent = `صفحة واحدة (خط ${res.usedFontSize}px)`;
       } else {
-        badge.textContent = count === 1 ? 'صفحة واحدة A4' : `${count} صفحات A4`;
+        const fontNote = (count === 1 && res.usedFontSize && res.usedFontSize !== Number(state.settings.fontSize))
+          ? ` (خط ${res.usedFontSize}px)`
+          : '';
+        badge.textContent = count === 1 ? `صفحة واحدة A4${fontNote}` : `${count} صفحات A4`;
       }
     }
 
@@ -3509,6 +3662,7 @@
     $('lblQuestionGap').textContent = `${s.questionGap} px`;
     $('setFontFamily').value = s.fontFamily || 'Cairo';
     if ($('setQuestionDivider')) $('setQuestionDivider').checked = !!s.questionDivider;
+    if ($('setAutoFillPage')) $('setAutoFillPage').checked = s.autoFillPage !== false;
     $('setWatermark').checked = !!s.watermark;
 
     document.querySelectorAll('[data-set-preview-mode]').forEach((btn) => {
@@ -4105,6 +4259,12 @@
         window.ExamStorage.saveSettings(state.settings);
       };
     }
+    if ($('setAutoFillPage')) {
+      $('setAutoFillPage').onchange = (e) => {
+        state.settings.autoFillPage = e.target.checked;
+        window.ExamStorage.saveSettings(state.settings);
+      };
+    }
     $('setWatermark').onchange = (e) => {
       state.settings.watermark = e.target.checked;
       window.ExamStorage.saveSettings(state.settings);
@@ -4688,6 +4848,69 @@
         state.geoScene.caption = e.target.value;
       };
 
+      document.querySelectorAll('[data-geo-align]').forEach((btn) => {
+        btn.onclick = () => {
+          if (!state.geoScene) return;
+          const nextAlign = btn.dataset.geoAlign;
+          state.geoScene.align = nextAlign;
+          if (nextAlign !== 'center' && (Number(state.geoScene.paperWidthPct) || 68) > 55) {
+            state.geoScene.paperWidthPct = 45;
+          } else if (nextAlign === 'center' && (Number(state.geoScene.paperWidthPct) || 45) < 50) {
+            state.geoScene.paperWidthPct = 65;
+          }
+          renderGeometryStudio();
+        };
+      });
+
+      if ($('geoSideTextInput')) {
+        $('geoSideTextInput').onfocus = () => { state.lastFocusedInput = $('geoSideTextInput'); };
+        $('geoSideTextInput').oninput = (e) => {
+          if (!state.geoScene) return;
+          state.geoScene.sideText = e.target.value;
+        };
+      }
+
+      if ($('btnGeoSideEq')) {
+        $('btnGeoSideEq').onclick = () => {
+          const ta = $('geoSideTextInput');
+          if (!ta) return;
+          state.lastFocusedInput = ta;
+          openEquationModal({ mode: 'cursor', blockType: 'equation', targetEl: ta });
+        };
+      }
+
+      if ($('btnGeoAddCircuitNode')) {
+        $('btnGeoAddCircuitNode').onclick = () => {
+          const sh = getSelectedGeoShape();
+          if (!sh || sh.kind !== 'circuit') return;
+          const nextChar = String.fromCharCode(65 + (sh.points.length % 26));
+          sh.points.push({ x: 200, y: 130, label: nextChar });
+          renderGeometryStudio();
+          showToast(`تمت إضافة العقدة ${nextChar} — اسحبها للموضع المطلوب`);
+        };
+      }
+
+      if ($('btnGeoAddCircuitComp')) {
+        $('btnGeoAddCircuitComp').onclick = () => {
+          const sh = getSelectedGeoShape();
+          if (!sh || sh.kind !== 'circuit' || !sh.points || sh.points.length < 2) return;
+          if (!Array.isArray(sh.components)) sh.components = [];
+          const n = sh.points.length;
+          sh.components.push({
+            from: 0,
+            to: Math.min(1, n - 1),
+            type: 'resistor',
+            label: 'R',
+            polarity: 1,
+            labelSide: 'out',
+            currentLabel: '',
+            currentDir: 0,
+            currentPos: 0.80
+          });
+          renderGeometryStudio();
+        };
+      }
+
       $('btnGeoAutoAngles').onclick = () => {
         const sh = getSelectedGeoShape();
         if (!sh || sh.kind !== 'polygon' || sh.points.length < 3) return;
@@ -4737,6 +4960,8 @@
           type: 'geometry',
           src: dataUrl,
           widthPct: state.geoScene.paperWidthPct || 68,
+          align: state.geoScene.align || 'center',
+          sideText: state.geoScene.sideText || '',
           caption: (state.geoScene.caption || '').trim(),
           scene: JSON.parse(JSON.stringify(state.geoScene))
         };
